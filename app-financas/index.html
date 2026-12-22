@@ -17,6 +17,7 @@
     <nav class="menu" aria-label="Telas do app">
       <button type="button" data-acao="trocar-tela" data-tela="visao-geral"><span aria-hidden="true">🏡</span>Visão geral</button>
       <button type="button" data-acao="trocar-tela" data-tela="movimentacoes"><span aria-hidden="true">💸</span>Movimentações</button>
+      <button type="button" data-acao="trocar-tela" data-tela="contas"><span aria-hidden="true">📅</span>Contas<span id="contador-contas" class="contador" hidden></span></button>
       <button type="button" data-acao="trocar-tela" data-tela="caixinhas"><span aria-hidden="true">🎁</span>Caixinhas</button>
       <button type="button" data-acao="trocar-tela" data-tela="meta"><span aria-hidden="true">🎯</span><span id="menu-meta">Meta 2027</span></button>
     </nav>
@@ -28,6 +29,7 @@
   <main>
     <section id="tela-visao-geral" class="tela"></section>
     <section id="tela-movimentacoes" class="tela" hidden></section>
+    <section id="tela-contas" class="tela" hidden></section>
     <section id="tela-caixinhas" class="tela" hidden></section>
     <section id="tela-meta" class="tela" hidden></section>
   </main>
@@ -72,6 +74,55 @@
       <div class="botoes-janela">
         <button type="button" class="botao-suave" data-acao="fechar-janela">Cancelar</button>
         <button type="submit" class="botao">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Criar ou editar uma conta fixa -->
+  <dialog id="janela-conta" aria-labelledby="titulo-conta">
+    <form id="formulario-conta" novalidate>
+      <h2 id="titulo-conta">Nova conta fixa</h2>
+      <label class="campo">Nome da conta
+        <input name="nome" maxlength="60" placeholder="Ex.: aluguel" autocomplete="off">
+      </label>
+      <div class="campos-lado-a-lado">
+        <label class="campo">Valor (R$)
+          <input name="valor" class="campo-dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off">
+        </label>
+        <label class="campo">Vence no dia
+          <input name="dia" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="1 a 31">
+        </label>
+      </div>
+      <p class="nota">Se o valor muda, como na conta de luz, coloque uma média. Você ajusta ao pagar.</p>
+      <label class="campo">Categoria
+        <select name="categoria"></select>
+      </label>
+      <label class="campo" id="campo-mes-inicial">Primeiro vencimento a controlar
+        <select name="mesInicial"></select>
+      </label>
+      <p class="erro" role="alert"></p>
+      <div class="botoes-janela">
+        <button type="button" class="botao-suave" data-acao="fechar-janela">Cancelar</button>
+        <button type="submit" class="botao">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Registrar o pagamento de uma conta fixa -->
+  <dialog id="janela-pagamento" aria-labelledby="titulo-pagamento">
+    <form id="formulario-pagamento" novalidate>
+      <h2 id="titulo-pagamento">Pagar conta</h2>
+      <p id="texto-pagamento" class="texto-suave"></p>
+      <label class="campo">Valor pago (R$)
+        <input name="valor" class="campo-dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      </label>
+      <label class="campo">Data do pagamento
+        <input name="data" type="date" min="2000-01-01" max="2099-12-31">
+      </label>
+      <p class="erro" role="alert"></p>
+      <div class="botoes-janela">
+        <button type="button" class="botao-suave" data-acao="fechar-janela">Cancelar</button>
+        <button type="submit" class="botao">Registrar pagamento</button>
       </div>
     </form>
   </dialog>

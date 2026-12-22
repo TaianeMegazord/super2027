@@ -330,7 +330,45 @@ th:first-child, td:first-child { text-align: left; }
 .movimentacao .acoes { display: flex; }
 
 /* ============================================================
-   7. TELA: CAIXINHAS
+   7. TELA: CONTAS FIXAS
+   ============================================================ */
+/* Bolinha com a quantidade de contas que pedem atenção */
+.contador {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--texto-rosa);
+  color: var(--branco);
+  font-size: 0.75rem;
+  line-height: 20px;
+  text-align: center;
+}
+
+.lista-contas { margin-top: 8px; padding: 0; list-style: none; }
+.conta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 0; border-top: 1px solid var(--linha); }
+.conta:first-child { border-top: 0; }
+.conta .desenho { font-size: 1.4rem; }
+.conta .detalhes { flex: 1 1 200px; min-width: 0; }
+.conta .detalhes strong { display: block; overflow-wrap: anywhere; line-height: 1.3; }
+.conta .valor { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.etiqueta {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--fundo);
+  font-size: 0.875rem;
+}
+.etiqueta.atrasada { background: var(--rosa-claro); color: var(--texto-rosa); font-weight: 600; }
+.etiqueta.perto { background: var(--lilas-claro); font-weight: 600; }
+.etiqueta.paga { background: var(--menta-claro); color: var(--texto-menta); }
+
+.recado-contas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.recado-contas ul { margin: 4px 0 0; padding-left: 20px; }
+
+/* ============================================================
+   8. TELA: CAIXINHAS
    ============================================================ */
 .grade-caixinhas { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .caixinha { display: flex; flex-direction: column; gap: 14px; }
@@ -344,7 +382,7 @@ th:first-child, td:first-child { text-align: left; }
 .caixinha .barra-progresso { margin-top: 8px; }
 
 /* ============================================================
-   8. TELA: META
+   9. TELA: META
    ============================================================ */
 .meta-principal { padding: 32px; }
 .numero-destaque { margin: 4px 0 20px; font-size: 2.6rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
@@ -356,7 +394,7 @@ th:first-child, td:first-child { text-align: left; }
 .composicao .total { padding-top: 10px; border-top: 1px solid var(--linha); }
 
 /* ============================================================
-   9. JANELAS, FORMULÁRIOS E AVISO
+   10. JANELAS, FORMULÁRIOS E AVISO
    ============================================================ */
 dialog {
   width: min(440px, calc(100vw - 32px));
@@ -386,7 +424,7 @@ dialog form { display: grid; gap: 16px; }
   font-weight: 400;
 }
 .campo ::placeholder { color: var(--texto-suave); opacity: 1; }
-.campos-lado-a-lado { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
+.campos-lado-a-lado { display: grid; align-items: end; grid-template-columns: 3fr 2fr; gap: 12px; }
 
 fieldset { padding: 0; border: 0; min-width: 0; }
 fieldset legend { padding: 0; font-size: 0.95rem; font-weight: 600; }
@@ -433,9 +471,9 @@ fieldset legend { padding: 0; font-size: 0.95rem; font-weight: 600; }
 .aviso.visivel { visibility: visible; opacity: 1; }
 
 /* ============================================================
-   10. TELAS MENORES
+   11. TELAS MENORES
    ============================================================ */
-@media (max-width: 860px) {
+@media (max-width: 980px) {
   .resumo { grid-template-columns: 1fr 1fr; }
   .graficos, .grade-caixinhas { grid-template-columns: 1fr; }
 
@@ -451,7 +489,8 @@ fieldset legend { padding: 0; font-size: 0.95rem; font-weight: 600; }
     border-radius: 20px 20px 0 0;
     box-shadow: 0 -4px 24px rgba(117, 88, 179, 0.14);
   }
-  .menu button { flex: 1; flex-direction: column; gap: 0; padding: 6px 2px; border-radius: var(--canto-medio); font-size: 0.75rem; }
+  .menu button { position: relative; flex: 1 1 auto; flex-direction: column; gap: 0; padding: 6px 2px; border-radius: var(--canto-medio); font-size: 0.7rem; white-space: nowrap; }
+  .contador { position: absolute; top: 2px; left: calc(50% + 6px); }
   .menu button > span[aria-hidden] { font-size: 1.25rem; }
   .rodape { padding-bottom: 110px; }
   .aviso { bottom: 100px; }
@@ -469,12 +508,20 @@ fieldset legend { padding: 0; font-size: 0.95rem; font-weight: 600; }
   .fatos { grid-template-columns: 1fr; }
   .navegacao-mes { width: 100%; justify-content: space-between; }
   .topo-tela > .botao { width: 100%; }
+  .conta .detalhes { flex-basis: calc(100% - 60px); }
+  .conta .grupo-botoes, .conta .acoes { margin-left: auto; }
   dialog { padding: 22px; }
 
   /* Valor e botões descem para a segunda linha */
   .movimentacao { flex-wrap: wrap; gap: 0 12px; }
   .movimentacao .detalhes { flex-basis: calc(100% - 56px); }
   .movimentacao .valor { margin-left: 56px; margin-right: auto; }
+}
+
+/* Celulares bem estreitos: aperta o menu para caber em uma linha */
+@media (max-width: 360px) {
+  .menu { gap: 0; padding-left: 4px; padding-right: 4px; }
+  .menu button { font-size: 0.64rem; }
 }
 
 /* Respeita quem prefere menos animação */

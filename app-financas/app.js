@@ -8,14 +8,13 @@
         e a tela é desenhada de novo.
 
    Partes deste arquivo:
-     1. Configurações          6. Tela: Visão geral
-     2. Dados e localStorage   7. Tela: Movimentações
-     3. Funções de ajuda       8. Tela: Caixinhas
-     4. Cálculos               9. Tela: Meta
-     5. Desenhar o app        10. Janelas e formulários
-                              11. Dados de exemplo
-                              12. Backup
-                              13. Cliques e início do app
+     1. Configurações          8. Tela: Contas fixas
+     2. Dados e localStorage   9. Tela: Caixinhas
+     3. Funções de ajuda      10. Tela: Meta
+     4. Cálculos              11. Janelas e formulários
+     5. Desenhar o app        12. Dados de exemplo
+     6. Tela: Visão geral     13. Backup
+     7. Tela: Movimentações   14. Cliques e início do app
 
    Importante: todo dinheiro é guardado em CENTAVOS (R$ 10,50 = 1050).
    Assim as contas são exatas, porque o JavaScript erra em somas com
@@ -52,6 +51,9 @@ const CATEGORIAS = {
   ]
 };
 
+// Quantos dias antes do vencimento o app começa a avisar
+const DIAS_DE_AVISO = 5;
+
 const ICONES_DE_CAIXINHA = ['🍼', '🔑', '✈️', '🛟', '🎓', '🚗', '💍', '🐶', '🛋️', '💜'];
 
 // Aparecem como atalhos quando ainda não existe nenhuma caixinha
@@ -75,7 +77,10 @@ const NOMES_DOS_MESES = [
 function criarDadosVazios() {
   return {
     // { id, tipo: 'entrada' ou 'saida', valor, categoria, descricao, data: '2027-01-31' }
+    // Se for o pagamento de uma conta fixa, tem também: contaFixaId e mesDaConta: '2027-01'
     movimentacoes: [],
+    // { id, nome, valor, categoria, dia: 1 a 31, mesInicial: '2027-01', mesesPulados: ['2027-03'] }
+    contasFixas: [],
     // { id, nome, icone, valorAlvo, guardado, prazo: '2027-12-31' ou '' }
     caixinhas: [],
     // valorAlvo 0 quer dizer "meta ainda não definida"
@@ -94,6 +99,7 @@ function carregarDados() {
     const salvos = JSON.parse(texto);
     return {
       movimentacoes: salvos.movimentacoes || [],
+      contasFixas: salvos.contasFixas || [],
       caixinhas: salvos.caixinhas || [],
       meta: { ...vazios.meta, ...salvos.meta }
     };
@@ -222,6 +228,19 @@ function nomeDoDia(data) {
   return `${Number(dia)} de ${NOMES_DOS_MESES[mes - 1]}`;
 }
 
+// Quantos dias faltam de uma data até outra (negativo se já passou)
+function contarDias(dataInicial, dataFinal) {
+  const umDia = 24 * 60 * 60 * 1000;
+  return Math.round((Date.parse(dataFinal) - Date.parse(dataInicial)) / umDia);
+}
+
+// montarData('2027-02', 31) devolve '2027-02-28', porque fevereiro não tem dia 31
+function montarData(mes, dia) {
+  const [ano, numeroDoMes] = mes.split('-').map(Number);
+  const ultimoDiaDoMes = new Date(ano, numeroDoMes, 0).getDate();
+  return `${mes}-${doisDigitos(Math.min(dia, ultimoDiaDoMes))}`;
+}
+
 // Escolhe entre singular e plural: contar(2, 'mês', 'meses') devolve "2 meses"
 function contar(quantidade, singular, plural) {
   return `${quantidade} ${quantidade === 1 ? singular : plural}`;
@@ -234,7 +253,7 @@ function contar(quantidade, singular, plural) {
    ============================================================ */
 
 function temDados() {
-  return dados.movimentacoes.length > 0 || dados.caixinhas.length > 0 || dados.meta.valorAlvo > 0;
+  return dados.movimentacoes.length > 0 || dados.contasFixas.length > 0 || dados.caixinhas.length > 0 || dados.meta.valorAlvo > 0;
 }
 
 function buscarCategoria(tipo, id) {
@@ -277,6 +296,30 @@ function calcularGastosPorCategoria(mes) {
     }))
     .filter(categoria => categoria.total > 0)
     .sort((a, b) => b.total - a.total);
+}
+
+function buscarPagamento(conta, mes) {
+  return dados.movimentacoes.find(item => item.contaFixaId === conta.id && item.mesDaConta === mes);
+}
+
+// Lista as contas que ainda não foram pagas, da mais antiga para a mais nova:
+// as atrasadas, as deste mês e as do próximo que já estão perto de vencer.
+function calcularContasPendentes() {
+  const mesSeguinte = somarMeses(mesDeHoje(), 1);
+  const pendentes = [];
+
+  dados.contasFixas.forEach(conta => {
+    for (let mes = conta.mesInicial; mes <= mesSeguinte; mes = somarMeses(mes, 1)) {
+      if (conta.mesesPulados.includes(mes) || buscarPagamento(conta, mes)) continue;
+      const vencimento = montarData(mes, conta.dia);
+      const diasRestantes = contarDias(dataDeHoje(), vencimento);
+      const precisaDeAtencao = diasRestantes <= DIAS_DE_AVISO;
+      if (mes === mesSeguinte && !precisaDeAtencao) continue;
+      pendentes.push({ conta, mes, vencimento, diasRestantes, precisaDeAtencao });
+    }
+  });
+
+  return pendentes.sort((a, b) => a.vencimento.localeCompare(b.vencimento));
 }
 
 // Dinheiro total = o que já tinha + entradas - saídas (só até hoje).
@@ -324,6 +367,7 @@ function desenharApp() {
   const telas = {
     'visao-geral': desenharVisaoGeral,
     'movimentacoes': desenharMovimentacoes,
+    'contas': desenharContas,
     'caixinhas': desenharCaixinhas,
     'meta': desenharMeta
   };
@@ -335,6 +379,11 @@ function desenharApp() {
     if (tela === telaAtual) botao.setAttribute('aria-current', 'page');
     else botao.removeAttribute('aria-current');
   });
+
+  const quantidadeDeAvisos = calcularContasPendentes().filter(item => item.precisaDeAtencao).length;
+  buscarElemento('#contador-contas').hidden = quantidadeDeAvisos === 0;
+  buscarElemento('#contador-contas').innerHTML =
+    `${quantidadeDeAvisos}<span class="so-leitor-de-tela"> com aviso de vencimento</span>`;
 
   buscarElemento('#menu-meta').textContent = 'Meta ' + dados.meta.prazo.slice(0, 4);
   buscarElemento('#tela-' + telaAtual).innerHTML = telas[telaAtual]();
@@ -395,6 +444,8 @@ function desenharVisaoGeral() {
       ${htmlNavegacaoDoMes()}
     </div>
 
+    ${htmlAvisoDeContas()}
+
     <div class="resumo">
       <div class="cartao entrou">
         <p class="rotulo">Entrou</p>
@@ -424,6 +475,26 @@ function desenharVisaoGeral() {
         <h2>Últimos 6 meses</h2>
         ${htmlGraficoDosMeses()}
       </div>
+    </div>`;
+}
+
+// Aparece só quando há contas atrasadas ou perto de vencer
+function htmlAvisoDeContas() {
+  const avisos = calcularContasPendentes().filter(item => item.precisaDeAtencao);
+  if (avisos.length === 0) return '';
+
+  const temAtrasada = avisos.some(item => item.diasRestantes < 0);
+  const linhas = avisos.slice(0, 3).map(item => `
+    <li>${textoSeguro(item.conta.nome)}, ${formatarDinheiro(item.conta.valor)}: ${textoDoVencimento(item).toLowerCase()}</li>`);
+  if (avisos.length > 3) linhas.push(`<li>e mais ${avisos.length - 3}</li>`);
+
+  return `
+    <div class="recado recado-contas ${temAtrasada ? 'atencao' : ''}">
+      <div>
+        <strong>📅 ${contar(avisos.length, 'conta pede', 'contas pedem')} sua atenção</strong>
+        <ul>${linhas.join('')}</ul>
+      </div>
+      <button type="button" class="botao" data-acao="trocar-tela" data-tela="contas">Ver contas</button>
     </div>`;
 }
 
@@ -583,7 +654,115 @@ function htmlMovimentacao(movimentacao) {
 
 
 /* ============================================================
-   8. TELA: CAIXINHAS
+   8. TELA: CONTAS FIXAS
+   ============================================================ */
+
+function desenharContas() {
+  const topo = `
+    <div class="topo-tela">
+      <h1>Contas fixas</h1>
+      <button type="button" class="botao" data-acao="nova-conta">+ Nova conta fixa</button>
+    </div>`;
+
+  if (dados.contasFixas.length === 0) {
+    return topo + `
+      <div class="cartao">
+        ${htmlVazio('📅', 'Cadastre as contas que se repetem todo mês, como aluguel e internet. O app avisa quando o vencimento estiver chegando.')}
+      </div>`;
+  }
+
+  const pendentes = calcularContasPendentes();
+  const faltaPagar = pendentes.reduce((soma, item) => soma + item.conta.valor, 0);
+  const totalPorMes = dados.contasFixas.reduce((soma, conta) => soma + conta.valor, 0);
+  const resolvidas = dados.contasFixas.filter(conta =>
+    conta.mesesPulados.includes(mesDeHoje()) || buscarPagamento(conta, mesDeHoje()));
+  const porDia = [...dados.contasFixas].sort((a, b) => a.dia - b.dia);
+
+  return `${topo}
+    <div class="cartao">
+      <h2>Para pagar</h2>
+      ${pendentes.length === 0
+        ? '<p class="texto-suave">🎉 Tudo em dia! Nenhuma conta para pagar agora.</p>'
+        : `<p class="texto-suave">Falta pagar ${formatarDinheiro(faltaPagar)}</p>
+           <ul class="lista-contas">${pendentes.map(htmlContaPendente).join('')}</ul>`}
+    </div>
+
+    ${resolvidas.length === 0 ? '' : `
+    <div class="cartao">
+      <h2>Resolvidas em ${nomeDoMes(mesDeHoje())}</h2>
+      <ul class="lista-contas">${resolvidas.map(htmlContaResolvida).join('')}</ul>
+    </div>`}
+
+    <div class="cartao">
+      <h2>Todas as contas fixas</h2>
+      <p class="texto-suave">Somam ${formatarDinheiro(totalPorMes)} por mês</p>
+      <ul class="lista-contas">${porDia.map(htmlContaCadastrada).join('')}</ul>
+    </div>`;
+}
+
+function textoDoVencimento({ diasRestantes }) {
+  if (diasRestantes < 0) return `Venceu há ${contar(-diasRestantes, 'dia', 'dias')}`;
+  if (diasRestantes === 0) return 'Vence hoje';
+  if (diasRestantes === 1) return 'Vence amanhã';
+  return `Vence em ${diasRestantes} dias`;
+}
+
+// A parte da esquerda, igual nas três listas
+function htmlInicioDaConta(conta, etiqueta, classeDaEtiqueta = '') {
+  return `
+    <span class="desenho" aria-hidden="true">${buscarCategoria('saida', conta.categoria).icone}</span>
+    <div class="detalhes">
+      <strong>${textoSeguro(conta.nome)}</strong>
+      <span class="etiqueta ${classeDaEtiqueta}">${etiqueta}</span>
+    </div>`;
+}
+
+function htmlContaPendente(pendente) {
+  const { conta, mes, vencimento, diasRestantes, precisaDeAtencao } = pendente;
+  const nome = textoSeguro(conta.nome);
+  let classe = '';
+  if (precisaDeAtencao) classe = diasRestantes < 0 ? 'atrasada' : 'perto';
+
+  return `
+    <li class="conta">
+      ${htmlInicioDaConta(conta, `${textoDoVencimento(pendente)} · ${nomeDoDia(vencimento)}`, classe)}
+      <span class="valor">${formatarDinheiro(conta.valor)}</span>
+      <div class="grupo-botoes">
+        <button type="button" class="botao" data-acao="pagar-conta" data-id="${conta.id}" data-mes="${mes}" aria-label="Paguei ${nome}">Paguei</button>
+        <button type="button" class="botao-suave" data-acao="pular-conta" data-id="${conta.id}" data-mes="${mes}" aria-label="Pular ${nome} neste mês">Pular</button>
+      </div>
+    </li>`;
+}
+
+function htmlContaResolvida(conta) {
+  const pagamento = buscarPagamento(conta, mesDeHoje());
+  return `
+    <li class="conta">
+      ${pagamento
+        ? htmlInicioDaConta(conta, `✓ Paga em ${nomeDoDia(pagamento.data)}`, 'paga')
+        : htmlInicioDaConta(conta, 'Pulada neste mês')}
+      ${pagamento ? `<span class="valor">${formatarDinheiro(pagamento.valor)}</span>` : ''}
+      <button type="button" class="botao-texto" data-acao="desfazer-conta" data-id="${conta.id}" aria-label="Desfazer ${textoSeguro(conta.nome)}">Desfazer</button>
+    </li>`;
+}
+
+function htmlContaCadastrada(conta) {
+  const nome = textoSeguro(conta.nome);
+  const inicio = conta.mesInicial > mesDeHoje() ? `, a partir de ${nomeDoMes(conta.mesInicial)}` : '';
+  return `
+    <li class="conta">
+      ${htmlInicioDaConta(conta, `Todo dia ${conta.dia}${inicio}`)}
+      <span class="valor">${formatarDinheiro(conta.valor)}</span>
+      <div class="acoes">
+        <button type="button" class="botao-icone" data-acao="editar-conta" data-id="${conta.id}" aria-label="Editar ${nome}" title="Editar">✏️</button>
+        <button type="button" class="botao-icone" data-acao="excluir-conta" data-id="${conta.id}" aria-label="Excluir ${nome}" title="Excluir">🗑️</button>
+      </div>
+    </li>`;
+}
+
+
+/* ============================================================
+   9. TELA: CAIXINHAS
    ============================================================ */
 
 function desenharCaixinhas() {
@@ -657,7 +836,7 @@ function mensagemDaCaixinha(caixinha) {
 
 
 /* ============================================================
-   9. TELA: META
+   10. TELA: META
    ============================================================ */
 
 function desenharMeta() {
@@ -773,10 +952,12 @@ function htmlRitmo(dinheiroTotal, falta, mesesRestantes) {
 
 
 /* ============================================================
-   10. JANELAS E FORMULÁRIOS
+   11. JANELAS E FORMULÁRIOS
    ============================================================ */
 
 const formularioMovimentacao = buscarElemento('#formulario-movimentacao');
+const formularioConta = buscarElemento('#formulario-conta');
+const formularioPagamento = buscarElemento('#formulario-pagamento');
 const formularioCaixinha = buscarElemento('#formulario-caixinha');
 const formularioGuardar = buscarElemento('#formulario-guardar');
 const formularioMeta = buscarElemento('#formulario-meta');
@@ -784,6 +965,7 @@ const formularioConfirmar = buscarElemento('#formulario-confirmar');
 
 // Lembram o que está aberto em cada janela
 let idEmEdicao = null;      // null quer dizer "estou criando um item novo"
+let mesDoPagamento = '';     // de qual mês é a conta que está sendo paga
 let operacaoDaCaixinha = ''; // 'guardar' ou 'resgatar'
 let acaoAoConfirmar = null;
 
@@ -827,11 +1009,15 @@ formularioConfirmar.addEventListener('submit', evento => {
 
 /* ---------- Movimentação ---------- */
 
-function preencherCategorias(tipo) {
-  buscarElemento('#rotulo-categoria').textContent = tipo === 'entrada' ? 'Tipo de entrada' : 'Categoria';
-  formularioMovimentacao.elements.categoria.innerHTML = CATEGORIAS[tipo]
+function htmlOpcoesDeCategoria(tipo) {
+  return CATEGORIAS[tipo]
     .map(categoria => `<option value="${categoria.id}">${categoria.icone} ${categoria.nome}</option>`)
     .join('');
+}
+
+function preencherCategorias(tipo) {
+  buscarElemento('#rotulo-categoria').textContent = tipo === 'entrada' ? 'Tipo de entrada' : 'Categoria';
+  formularioMovimentacao.elements.categoria.innerHTML = htmlOpcoesDeCategoria(tipo);
 }
 
 function abrirMovimentacao(id = null) {
@@ -883,6 +1069,12 @@ formularioMovimentacao.addEventListener('submit', evento => {
   };
 
   if (idEmEdicao) {
+    // Se for o pagamento de uma conta fixa, continua ligado a ela
+    const anterior = dados.movimentacoes.find(item => item.id === idEmEdicao);
+    if (anterior.contaFixaId && movimentacao.tipo === 'saida') {
+      movimentacao.contaFixaId = anterior.contaFixaId;
+      movimentacao.mesDaConta = anterior.mesDaConta;
+    }
     dados.movimentacoes = dados.movimentacoes.map(item => item.id === idEmEdicao ? movimentacao : item);
   } else {
     dados.movimentacoes.push(movimentacao);
@@ -896,10 +1088,128 @@ formularioMovimentacao.addEventListener('submit', evento => {
 function excluirMovimentacao(id) {
   const movimentacao = dados.movimentacoes.find(item => item.id === id);
   const nome = movimentacao.descricao || buscarCategoria(movimentacao.tipo, movimentacao.categoria).nome;
-  pedirConfirmacao('Excluir movimentação?', `“${nome}”, de ${formatarDinheiro(movimentacao.valor)}, será apagada.`, 'Excluir', () => {
+  const ehContaFixa = dados.contasFixas.some(conta => conta.id === movimentacao.contaFixaId);
+  const aviso = ehContaFixa ? ' A conta fixa volta a ficar pendente.' : '';
+  pedirConfirmacao('Excluir movimentação?', `“${nome}”, de ${formatarDinheiro(movimentacao.valor)}, será apagada.${aviso}`, 'Excluir', () => {
     dados.movimentacoes = dados.movimentacoes.filter(item => item.id !== id);
     salvarEDesenhar('Movimentação excluída');
   });
+}
+
+/* ---------- Conta fixa ---------- */
+
+formularioConta.elements.categoria.innerHTML = htmlOpcoesDeCategoria('saida');
+
+// Se o dia já passou, sugere começar no próximo mês, para não criar um atraso à toa
+function sugerirMesInicial() {
+  const campos = formularioConta.elements;
+  const jaPassou = campos.dia.value && montarData(mesDeHoje(), Number(campos.dia.value)) < dataDeHoje();
+  campos.mesInicial.value = jaPassou ? somarMeses(mesDeHoje(), 1) : mesDeHoje();
+}
+
+formularioConta.elements.dia.addEventListener('input', sugerirMesInicial);
+
+function abrirConta(id = null) {
+  const conta = dados.contasFixas.find(item => item.id === id);
+  const campos = formularioConta.elements;
+
+  idEmEdicao = id;
+  formularioConta.reset();
+  campos.mesInicial.innerHTML = [mesDeHoje(), somarMeses(mesDeHoje(), 1)]
+    .map(mes => `<option value="${mes}">${nomeDoMes(mes)}</option>`)
+    .join('');
+  buscarElemento('#campo-mes-inicial').hidden = Boolean(conta); // só ao criar
+
+  if (conta) {
+    campos.nome.value = conta.nome;
+    campos.valor.value = formatarParaCampo(conta.valor);
+    campos.dia.value = conta.dia;
+    campos.categoria.value = conta.categoria;
+  }
+
+  buscarElemento('#titulo-conta').textContent = conta ? 'Editar conta fixa' : 'Nova conta fixa';
+  abrirJanela(formularioConta);
+}
+
+formularioConta.addEventListener('submit', evento => {
+  evento.preventDefault();
+  const campos = formularioConta.elements;
+  const nome = campos.nome.value.trim();
+  const valor = lerDinheiro(campos.valor.value);
+
+  if (!nome) return mostrarErro(formularioConta, 'Dê um nome para a conta.');
+  if (!valor) return mostrarErro(formularioConta, 'Digite um valor maior que zero, como 150,00.');
+  if (!campos.dia.value || !campos.dia.validity.valid) return mostrarErro(formularioConta, 'Digite um dia de 1 a 31.');
+
+  const camposDaConta = { nome, valor, categoria: campos.categoria.value, dia: Number(campos.dia.value) };
+  if (idEmEdicao) {
+    dados.contasFixas = dados.contasFixas.map(item => item.id === idEmEdicao ? { ...item, ...camposDaConta } : item);
+  } else {
+    dados.contasFixas.push({ id: criarId(), ...camposDaConta, mesInicial: campos.mesInicial.value, mesesPulados: [] });
+  }
+
+  fecharJanela(formularioConta);
+  salvarEDesenhar('Conta fixa salva 💜');
+});
+
+function excluirConta(id) {
+  const conta = dados.contasFixas.find(item => item.id === id);
+  pedirConfirmacao('Excluir conta fixa?', `O app não vai mais avisar sobre “${conta.nome}”. Os pagamentos já registrados continuam em Movimentações.`, 'Excluir', () => {
+    dados.contasFixas = dados.contasFixas.filter(item => item.id !== id);
+    salvarEDesenhar('Conta fixa excluída');
+  });
+}
+
+function abrirPagamento(id, mes) {
+  const conta = dados.contasFixas.find(item => item.id === id);
+  idEmEdicao = id;
+  mesDoPagamento = mes;
+  formularioPagamento.elements.valor.value = formatarParaCampo(conta.valor);
+  formularioPagamento.elements.data.value = dataDeHoje();
+  buscarElemento('#titulo-pagamento').textContent = 'Pagar ' + conta.nome;
+  buscarElemento('#texto-pagamento').textContent =
+    `Conta de ${nomeDoMes(mes)}. O pagamento entra como saída em Movimentações.`;
+  abrirJanela(formularioPagamento);
+}
+
+formularioPagamento.addEventListener('submit', evento => {
+  evento.preventDefault();
+  const conta = dados.contasFixas.find(item => item.id === idEmEdicao);
+  const campos = formularioPagamento.elements;
+  const valor = lerDinheiro(campos.valor.value);
+
+  if (!valor) return mostrarErro(formularioPagamento, 'Digite um valor maior que zero, como 150,00.');
+  if (!campos.data.value || !campos.data.validity.valid) return mostrarErro(formularioPagamento, 'Escolha uma data válida.');
+
+  dados.movimentacoes.push({
+    id: criarId(),
+    tipo: 'saida',
+    valor,
+    categoria: conta.categoria,
+    descricao: conta.nome,
+    data: campos.data.value,
+    contaFixaId: conta.id,
+    mesDaConta: mesDoPagamento
+  });
+  fecharJanela(formularioPagamento);
+  salvarEDesenhar('Conta paga 💜 A saída já está em Movimentações.');
+});
+
+function pularConta(id, mes) {
+  const conta = dados.contasFixas.find(item => item.id === id);
+  pedirConfirmacao('Pular esta conta?', `“${conta.nome}” de ${nomeDoMes(mes)} sai da lista sem registrar nenhuma saída. Use se ela não veio neste mês ou se você já registrou o pagamento em Movimentações.`, 'Pular', () => {
+    conta.mesesPulados.push(mes);
+    salvarEDesenhar('Conta pulada');
+  });
+}
+
+// Volta a conta deste mês para "Para pagar"
+function desfazerConta(id) {
+  const conta = dados.contasFixas.find(item => item.id === id);
+  const pagamento = buscarPagamento(conta, mesDeHoje());
+  if (pagamento) return excluirMovimentacao(pagamento.id);
+  conta.mesesPulados = conta.mesesPulados.filter(mes => mes !== mesDeHoje());
+  salvarEDesenhar('A conta voltou para a lista');
 }
 
 /* ---------- Caixinha ---------- */
@@ -1039,7 +1349,7 @@ formularioMeta.addEventListener('submit', evento => {
 
 
 /* ============================================================
-   11. DADOS DE EXEMPLO
+   12. DADOS DE EXEMPLO
    ============================================================ */
 
 function criarDadosDeExemplo() {
@@ -1076,6 +1386,28 @@ function criarDadosDeExemplo() {
     });
   });
 
+  // Contas fixas ligadas às saídas deste mês, que já aparecem como pagas
+  [['Aluguel e condomínio', 6], ['Streaming e celular', 9], ['Curso online', 11]].forEach(([nome, dia]) => {
+    const pagamento = exemplo.movimentacoes.filter(item => item.descricao === nome).pop();
+    const conta = {
+      id: criarId(), nome, valor: pagamento.valor, categoria: pagamento.categoria,
+      dia, mesInicial: mesDeHoje(), mesesPulados: []
+    };
+    pagamento.contaFixaId = conta.id;
+    pagamento.mesDaConta = mesDeHoje();
+    exemplo.contasFixas.push(conta);
+  });
+
+  // Uma conta que venceu ontem e outra que vence em 2 dias, para mostrar os avisos
+  [['Conta de água', 7840, 'moradia', -1], ['Academia', 9990, 'saude', 2]].forEach(([nome, valor, categoria, dias]) => {
+    const vencimento = new Date();
+    vencimento.setDate(vencimento.getDate() + dias);
+    exemplo.contasFixas.push({
+      id: criarId(), nome, valor, categoria, dia: vencimento.getDate(),
+      mesInicial: `${vencimento.getFullYear()}-${doisDigitos(vencimento.getMonth() + 1)}`, mesesPulados: []
+    });
+  });
+
   const criarExemploDeCaixinha = (sugestao, valorAlvo, guardado, mesesDePrazo) => ({
     id: criarId(),
     ...sugestao,
@@ -1109,7 +1441,7 @@ function carregarExemplo() {
 }
 
 function apagarTudo() {
-  pedirConfirmacao('Apagar todos os dados?', 'Movimentações, caixinhas e meta serão apagadas. Não dá para desfazer.', 'Apagar tudo', () => {
+  pedirConfirmacao('Apagar todos os dados?', 'Movimentações, contas fixas, caixinhas e meta serão apagadas. Não dá para desfazer.', 'Apagar tudo', () => {
     dados = criarDadosVazios();
     mesSelecionado = mesDeHoje();
     salvarEDesenhar('Tudo limpo para começar 🌷');
@@ -1118,14 +1450,14 @@ function apagarTudo() {
 
 
 /* ============================================================
-   12. BACKUP (exportar e importar)
+   13. BACKUP (exportar e importar)
    ============================================================ */
 
 // Baixa um arquivo com tudo o que está no app
 function exportarBackup() {
   if (!temDados()) return mostrarAviso('Ainda não há dados para exportar.');
 
-  const backup = { app: 'app-financas', versao: 1, exportadoEm: dataDeHoje(), dados };
+  const backup = { app: 'app-financas', versao: 2, exportadoEm: dataDeHoje(), dados };
   const arquivo = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const endereco = URL.createObjectURL(arquivo);
 
@@ -1155,19 +1487,40 @@ function lerBackup(texto) {
   };
 
   const backup = JSON.parse(texto);
-  conferir(backup && backup.app === 'app-financas' && backup.versao === 1 && backup.dados, 'não é um backup deste app');
-  const { movimentacoes, caixinhas, meta } = backup.dados;
-  conferir(Array.isArray(movimentacoes) && Array.isArray(caixinhas) && meta, 'faltam partes do backup');
+  conferir(backup && backup.app === 'app-financas' && [1, 2].includes(backup.versao) && backup.dados, 'não é um backup deste app');
+  // Backups da versão 1 são de antes das contas fixas existirem
+  const { movimentacoes, contasFixas = [], caixinhas, meta } = backup.dados;
+  conferir(Array.isArray(movimentacoes) && Array.isArray(contasFixas) && Array.isArray(caixinhas) && meta, 'faltam partes do backup');
   conferir(dinheiroValido(meta.valorAlvo) && dinheiroValido(meta.saldoInicial) && mesValido(meta.prazo), 'meta inválida');
 
+  // Cada conta ganha um id novo; o mapa lembra qual era o antigo,
+  // para os pagamentos continuarem ligados à conta certa.
+  const idsNovos = new Map();
+  const contasConferidas = contasFixas.map(item => {
+    conferir(item && textoValido(item.id) && textoValido(item.nome) && dinheiroValido(item.valor) && item.valor > 0
+      && textoValido(item.categoria) && Number.isInteger(item.dia) && item.dia >= 1 && item.dia <= 31
+      && mesValido(item.mesInicial) && Array.isArray(item.mesesPulados) && item.mesesPulados.every(mesValido), 'conta fixa inválida');
+    idsNovos.set(item.id, criarId());
+    return {
+      id: idsNovos.get(item.id), nome: item.nome, valor: item.valor, categoria: item.categoria,
+      dia: item.dia, mesInicial: item.mesInicial, mesesPulados: item.mesesPulados
+    };
+  });
+
   return {
+    contasFixas: contasConferidas,
     movimentacoes: movimentacoes.map(item => {
       conferir(item && ['entrada', 'saida'].includes(item.tipo) && dinheiroValido(item.valor) && item.valor > 0
         && textoValido(item.categoria) && textoValido(item.descricao) && dataValida(item.data), 'movimentação inválida');
-      return {
+      const movimentacao = {
         id: criarId(), tipo: item.tipo, valor: item.valor,
         categoria: item.categoria, descricao: item.descricao, data: item.data
       };
+      if (idsNovos.has(item.contaFixaId) && mesValido(item.mesDaConta)) {
+        movimentacao.contaFixaId = idsNovos.get(item.contaFixaId);
+        movimentacao.mesDaConta = item.mesDaConta;
+      }
+      return movimentacao;
     }),
     caixinhas: caixinhas.map(item => {
       conferir(item && textoValido(item.nome) && textoValido(item.icone) && dinheiroValido(item.valorAlvo) && item.valorAlvo > 0
@@ -1200,6 +1553,7 @@ async function importarBackup(arquivo) {
 
   if (!temDados()) return trocarPeloBackup();
   const conteudo = contar(dadosDoBackup.movimentacoes.length, 'movimentação', 'movimentações')
+    + ', ' + contar(dadosDoBackup.contasFixas.length, 'conta fixa', 'contas fixas')
     + ' e ' + contar(dadosDoBackup.caixinhas.length, 'caixinha', 'caixinhas');
   pedirConfirmacao('Trocar pelos dados do backup?', `O arquivo tem ${conteudo}. Tudo o que está no app agora será substituído. Não dá para desfazer.`, 'Substituir', trocarPeloBackup);
 }
@@ -1212,7 +1566,7 @@ buscarElemento('#arquivo-backup').addEventListener('change', evento => {
 
 
 /* ============================================================
-   13. CLIQUES E INÍCIO DO APP
+   14. CLIQUES E INÍCIO DO APP
    ============================================================ */
 
 // Cada botão do HTML tem um data-acao="...". Aqui está o que cada um faz.
@@ -1232,6 +1586,12 @@ const ACOES = {
   'nova-movimentacao': () => abrirMovimentacao(),
   'editar-movimentacao': botao => abrirMovimentacao(botao.dataset.id),
   'excluir-movimentacao': botao => excluirMovimentacao(botao.dataset.id),
+  'nova-conta': () => abrirConta(),
+  'editar-conta': botao => abrirConta(botao.dataset.id),
+  'excluir-conta': botao => excluirConta(botao.dataset.id),
+  'pagar-conta': botao => abrirPagamento(botao.dataset.id, botao.dataset.mes),
+  'pular-conta': botao => pularConta(botao.dataset.id, botao.dataset.mes),
+  'desfazer-conta': botao => desfazerConta(botao.dataset.id),
   'nova-caixinha': botao => abrirCaixinha(null, SUGESTOES_DE_CAIXINHA[botao.dataset.sugestao]),
   'editar-caixinha': botao => abrirCaixinha(botao.dataset.id),
   'excluir-caixinha': botao => excluirCaixinha(botao.dataset.id),
@@ -1262,6 +1622,14 @@ document.addEventListener('focusout', evento => {
 window.addEventListener('storage', evento => {
   if (evento.key !== CHAVE_DOS_DADOS) return;
   dados = carregarDados();
+  desenharApp();
+});
+
+// Se o app ficou aberto de um dia para o outro, atualiza os avisos ao voltar para ele
+let diaDoDesenho = dataDeHoje();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || diaDoDesenho === dataDeHoje()) return;
+  diaDoDesenho = dataDeHoje();
   desenharApp();
 });
 

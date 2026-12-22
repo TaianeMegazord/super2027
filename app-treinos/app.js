@@ -37,6 +37,10 @@ const DIAS_ENTRE_BACKUPS = 30;
 const DIAS_AO_ADIAR_BACKUP = 7;
 const REGISTROS_PARA_O_PRIMEIRO_BACKUP = 5;
 
+// Plano mínimo: sugestão inicial e limite de minutos
+const MINUTOS_DO_PLANO_MINIMO = 10;
+const MAXIMO_DO_PLANO_MINIMO = 30;
+
 // Nos primeiros dias do mês, o painel convida a ver a retrospectiva do mês anterior
 const DIAS_DE_CONVITE_DA_RETROSPECTIVA = 7;
 
@@ -323,6 +327,8 @@ function criarDadosVazios() {
       registros: [] // { id, data, peso: número ou null, valores: { cintura: 70 }, observacao }
     },
     distanciaAlvo: 10,
+    // A versão pequenininha do treino: { modalidade, minutos, descricao } ou null
+    planoMinimo: null,
     // Datas do último backup exportado e do adiamento do lembrete (ou ''),
     // e se algo mudou depois do último backup
     backup: { ultimoEm: '', adiadoAte: '', temNovidades: false }
@@ -436,6 +442,17 @@ function conferirBackup(backup, temRegistros) {
   };
 }
 
+function conferirPlanoMinimo(plano) {
+  if (plano == null) return null; // dados salvos antes de existir o plano mínimo
+  conferirObjeto(plano, 'plano mínimo');
+  exigir(modalidadeDe(plano.modalidade), 'uma modalidade desconhecida');
+  return {
+    modalidade: plano.modalidade,
+    minutos: conferirInteiro(plano.minutos, 1, MAXIMO_DO_PLANO_MINIMO, 'plano mínimo'),
+    descricao: conferirTexto(plano.descricao, 120, 'plano mínimo')
+  };
+}
+
 function conferirDados(dados) {
   conferirObjeto(dados, 'arquivo');
   exigir(Number.isInteger(dados.versao), 'versão ausente');
@@ -478,6 +495,7 @@ function conferirDados(dados) {
       }))
     },
     distanciaAlvo: conferirNumero(dados.distanciaAlvo, 0.1, 500, 'distância-alvo'),
+    planoMinimo: conferirPlanoMinimo(dados.planoMinimo),
     backup: conferirBackup(dados.backup, dados.treinos.length + corpo.registros.length > 0)
   };
 }
@@ -904,6 +922,7 @@ function telaPainel() {
     <div class="grade">
       ${lembreteDeBackup()}
       ${conviteDaRetrospectiva()}
+      ${planoMinimoNoPainel(atividades)}
       ${!treinos.length && html`<section class="cartao vazio">
         ${icone('flor')}
         <h2>Que bom ter você aqui</h2>
@@ -1023,6 +1042,37 @@ function metasDoPainel() {
     ${ativas.length
       ? html`<div class="lista-de-aneis">${ativas.map(metaComAnel)}</div>`
       : html`<p class="vazio-pequeno">Nenhuma meta em andamento. Se fizer sentido para você, crie uma bem pequenininha para começar.</p>`}`;
+}
+
+// ----- Plano mínimo -----
+
+function textoDoPlano({ modalidade, minutos }) {
+  return `${minutos} min de ${modalidade === 'outra' ? 'movimento' : modalidadeDe(modalidade).nome.toLowerCase()}`;
+}
+
+// Com um plano criado, aparece enquanto hoje não tem treino nem descanso.
+// Sem plano, o convite só aparece quando a semana já começou e ainda não houve treino.
+function planoMinimoNoPainel(atividades) {
+  const { planoMinimo, descansos } = dadosAtuais();
+  if (atividades.some(atividade => atividade.data === hoje()) || descansos.includes(hoje())) return '';
+
+  if (planoMinimo) {
+    return html`<section class="cartao convite">
+      <div>
+        <h2>Se hoje estiver difícil: ${textoDoPlano(planoMinimo)}</h2>
+        ${planoMinimo.descricao && html`<p>${planoMinimo.descricao}</p>`}
+        <p class="texto-suave">Fazer só isso já conta como dia ativo. E, se não der, está tudo bem também.</p>
+      </div>
+      <button type="button" class="botao botao-suave" id="fazer-plano" data-acao="fazer-plano-minimo">Registrar o mínimo</button>
+    </section>`;
+  }
+  const semanaJaComecou = hoje() !== inicioDaSemana(hoje());
+  const treinouNestaSemana = atividadesEntre(atividades, limitesDoPeriodo('semana')).length > 0;
+  if (!atividades.length || !semanaJaComecou || treinouNestaSemana) return '';
+  return html`<section class="cartao convite">
+    <div><h2>Um plano para os dias difíceis</h2><p class="texto-suave">Escolha uma versão pequenininha do seu treino, de uns ${MINUTOS_DO_PLANO_MINIMO} minutos, para quando a energia estiver baixa.</p></div>
+    <button type="button" class="botao botao-suave" id="convite-plano" data-acao="editar-plano-minimo">Criar plano mínimo</button>
+  </section>`;
 }
 
 // ----- Calendário -----
@@ -1488,7 +1538,23 @@ function telaMetas() {
           <p>Treinar 2 dias por semana já é um lindo começo. Metas de semana e de mês recomeçam sozinhas: todo período é uma nova chance.</p>
         </section>`}
     ${secaoRecolhida('concluida', 'Concluídas')}
-    ${secaoRecolhida('arquivada', 'Arquivadas')}`;
+    ${secaoRecolhida('arquivada', 'Arquivadas')}
+    ${cartaoDoPlanoMinimo()}`;
+}
+
+function cartaoDoPlanoMinimo() {
+  const { planoMinimo } = dadosAtuais();
+  return html`<section class="cartao convite plano-minimo">
+    <div>
+      <h2>Plano mínimo</h2>
+      ${planoMinimo ? html`<p><strong>${textoDoPlano(planoMinimo)}</strong></p>${planoMinimo.descricao && html`<p>${planoMinimo.descricao}</p>`}` : ''}
+      <p class="texto-suave">${planoMinimo ? 'Ele fica no painel nos dias em que você ainda não registrou nada.' : 'Uma versão pequenininha do seu treino para os dias difíceis. Pouco também é continuar.'}</p>
+    </div>
+    <div class="linha-de-botoes">
+      ${planoMinimo && html`<button type="button" class="botao botao-texto" id="remover-plano" data-acao="remover-plano-minimo" aria-label="Remover plano mínimo">Remover</button>`}
+      <button type="button" class="botao botao-suave" id="editar-plano" data-acao="editar-plano-minimo">${planoMinimo ? 'Editar plano mínimo' : 'Criar plano mínimo'}</button>
+    </div>
+  </section>`;
 }
 
 function metaComAnel(meta) {
@@ -1787,16 +1853,18 @@ function copiarParaHoje(treino) {
   return { ...copia, id: '', data: hoje(), hora: horaDeAgora(), observacao: '' };
 }
 
-function abrirFormularioDeTreino({ treino, repetir, data = hoje(), modalidade } = {}) {
+function abrirFormularioDeTreino({ treino, repetir, planoMinimo, data = hoje(), modalidade } = {}) {
   rascunho = repetir ? copiarParaHoje(repetir)
     : treino ? treinoParaRascunho(treino)
     : { id: '', data, hora: data === hoje() ? horaDeAgora() : '', observacao: '', atividades: [criarAtividadeEmBranco(modalidade)] };
+  if (planoMinimo) Object.assign(rascunho.atividades[0], { modalidade: planoMinimo.modalidade, minutos: String(planoMinimo.minutos) });
   rascunhoInicial = JSON.stringify(rascunho);
 
   const janela = abrirJanela({
-    titulo: repetir ? 'Repetir treino' : treino ? 'Editar treino' : modalidade === 'corrida' ? 'Registrar corrida' : 'Registrar treino',
+    titulo: planoMinimo ? 'Plano mínimo de hoje' : repetir ? 'Repetir treino' : treino ? 'Editar treino' : modalidade === 'corrida' ? 'Registrar corrida' : 'Registrar treino',
     podeFechar: () => JSON.stringify(rascunho) === rascunhoInicial || confirmarDescarte(),
-    conteudo: html`<form class="corpo-da-janela" id="formulario-treino" novalidate>
+    conteudo: html`<form class="corpo-da-janela" id="formulario-treino" data-plano-minimo="${planoMinimo ? 'sim' : ''}" novalidate>
+      ${planoMinimo && html`<p class="texto-suave">Deixei quase tudo pronto. Ajuste se fez um pouquinho diferente e conte como foi o esforço.</p>`}
       ${repetir && html`<p class="texto-suave">Copiei o treino de ${formatarData(repetir.data)}. Ajuste o que mudou e conte como foi o esforço desta vez.</p>`}
       <div class="campos-lado-a-lado">
         <div class="campo"><label for="treino-data">Data</label>
@@ -1953,7 +2021,9 @@ function salvarTreino(formulario) {
   });
   if (!salvou) return; // a janela continua aberta e nada do que foi digitado se perde
   janelaDe(formulario).close();
-  mostrarAviso('Treino salvo. Que bom que você se movimentou!');
+  mostrarAviso(formulario.dataset.planoMinimo
+    ? 'Treino salvo. Em dia difícil, aparecer já é muito. Que orgulho!'
+    : 'Treino salvo. Que bom que você se movimentou!');
 }
 
 async function excluirTreino(id, janelaDoDia) {
@@ -2033,6 +2103,49 @@ function abrirComemoracao(metas) {
       <button type="button" class="botao botao-principal" data-acao="fechar-janela">Celebrar e seguir</button>
     </div>`
   });
+}
+
+// ----- Plano mínimo -----
+
+function abrirFormularioDoPlano() {
+  const plano = dadosAtuais().planoMinimo;
+  let mudou = false;
+  const janela = abrirJanela({
+    titulo: 'Plano mínimo',
+    podeFechar: () => !mudou || confirmarDescarte(),
+    conteudo: html`<form class="corpo-da-janela" id="formulario-plano" novalidate>
+      <p class="texto-suave">Pense em algo que caiba até no dia mais cansado.</p>
+      <div class="campos-lado-a-lado">
+        <div class="campo"><label for="plano-modalidade">Modalidade</label>
+          <select id="plano-modalidade">
+            <option value="">Escolha</option>
+            ${MODALIDADES.map(m => html`<option value="${m.id}" ${m.id === plano?.modalidade ? 'selected' : ''}>${m.nome}</option>`)}
+          </select></div>
+        <div class="campo"><label for="plano-minutos">Minutos</label>
+          <input type="text" inputmode="numeric" id="plano-minutos" value="${plano?.minutos ?? MINUTOS_DO_PLANO_MINIMO}" autocomplete="off"></div>
+      </div>
+      <div class="campo"><label for="plano-descricao">Como vai ser? (opcional)</label>
+        <input type="text" id="plano-descricao" maxlength="120" value="${plano?.descricao || ''}" placeholder="Ex.: uma volta no quarteirão ouvindo música" autocomplete="off"></div>
+      <div class="rodape-da-janela">
+        <button type="button" class="botao botao-suave" data-acao="fechar-janela">Cancelar</button>
+        <button type="submit" class="botao botao-principal">Salvar plano</button>
+      </div>
+    </form>`
+  });
+  janela.addEventListener('input', () => { mudou = true; });
+}
+
+function salvarPlanoMinimo(formulario) {
+  const erros = [];
+  const modalidade = buscar('#plano-modalidade').value;
+  if (!modalidade) erros.push({ campo: 'plano-modalidade', texto: 'Escolha uma modalidade.' });
+  const minutos = lerCampoNumerico(buscar('#plano-minutos').value, { campo: 'plano-minutos', minimo: 1, maximo: MAXIMO_DO_PLANO_MINIMO, inteiro: true, obrigatorio: true }, erros);
+  if (mostrarErros(formulario, erros)) return;
+
+  const descricao = buscar('#plano-descricao').value.trim();
+  if (!mudarDados(dados => { dados.planoMinimo = { modalidade, minutos, descricao }; })) return;
+  janelaDe(formulario).close();
+  mostrarAviso('Plano mínimo salvo. Ele espera por você, sem pressa.');
 }
 
 // ----- Distância-alvo da corrida -----
@@ -2384,6 +2497,8 @@ function criarDadosFicticios() {
     descansar(6);
   }
 
+  dados.planoMinimo = { modalidade: 'yoga', minutos: 10, descricao: 'Alongar na sala com uma música calma.' };
+
   const inicio = somarDias(estaSemana, -7 * (totalDeSemanas - 1));
   const meta = (id, tipo, alvo, situacao = 'ativa') => ({ id, tipo, alvo, situacao, criadaEm: inicio, encerradaEm: situacao === 'ativa' ? '' : somarDias(hoje(), -30), comemoradaEm: '' });
   dados.metas = [meta('demo-dias', 'dias-semana', 4), meta('demo-horas', 'horas-mes', 14), meta('demo-10km', 'distancia-corrida', 10),
@@ -2534,6 +2649,11 @@ const ACOES = {
 
   // Corrida e metas
   'mudar-distancia': abrirFormularioDeDistancia,
+  'fazer-plano-minimo': () => abrirFormularioDeTreino({ planoMinimo: dadosAtuais().planoMinimo }),
+  'editar-plano-minimo': abrirFormularioDoPlano,
+  'remover-plano-minimo': () => {
+    if (mudarDados(dados => { dados.planoMinimo = null; })) mostrarAviso('Plano mínimo removido. Dá para criar outro quando quiser.');
+  },
   'nova-meta': () => abrirFormularioDeMeta(),
   'editar-meta': botao => abrirFormularioDeMeta(dadosAtuais().metas.find(meta => meta.id === botao.dataset.id)),
   'concluir-meta': botao => {
@@ -2577,6 +2697,7 @@ const ACOES = {
 const FORMULARIOS = {
   'formulario-treino': salvarTreino,
   'formulario-meta': salvarMeta,
+  'formulario-plano': salvarPlanoMinimo,
   'formulario-distancia': salvarDistancia,
   'formulario-corpo': salvarRegistroDoCorpo,
   'formulario-medidas': salvarMedidas
@@ -2592,6 +2713,15 @@ buscar('#aviso').addEventListener('click', esconderAviso);
 document.addEventListener('submit', evento => {
   evento.preventDefault();
   FORMULARIOS[evento.target.id](evento.target);
+});
+
+// Ao mexer em um campo com erro, a mensagem some na hora
+document.addEventListener('input', evento => {
+  const campo = evento.target.closest('.campo');
+  campo?.querySelector('.erro-do-campo')?.remove();
+  const comErro = campo?.matches('[aria-invalid]') ? campo : campo?.querySelector('[aria-invalid]');
+  comErro?.removeAttribute('aria-invalid');
+  comErro?.removeAttribute('aria-describedby');
 });
 
 document.addEventListener('change', evento => {

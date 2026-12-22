@@ -220,6 +220,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px 16px 24px; }
 .convite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
 .convite > div:first-child { flex: 1 1 300px; }
 .convite p { margin-top: 4px; }
+.plano-minimo { margin-top: 28px; }
 
 /* ============================================================
    5. BOTÕES E FILTROS

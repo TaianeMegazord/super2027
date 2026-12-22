@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f1f8">
+  <title>Treinos27</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='10' fill='%23bd3a70'/><path d='M7 17h4l3-7 4 13 3-6h4' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+
+  <!-- Fonte Inter. Sem internet, o app usa a fonte do próprio aparelho. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== DESENHOS DOS ÍCONES =====
+       Cada <symbol> é um ícone. Para usar: <svg class="icone"><use href="#icone-painel"/></svg> -->
+  <svg class="so-leitor-de-tela" aria-hidden="true" focusable="false">
+    <symbol id="icone-painel" viewBox="0 0 24 24"><path d="M4 13a8 8 0 1 1 16 0M12 13l3.5-4M4 17.5h16"/></symbol>
+    <symbol id="icone-treinos" viewBox="0 0 24 24"><path d="M8 12h8M6 7.5v9M3.5 9.5v5M18 7.5v9M20.5 9.5v5"/></symbol>
+    <symbol id="icone-corrida" viewBox="0 0 24 24"><path d="M3 17.5h13.5a3.5 3.5 0 0 0 3.5-3.3c-3 0-5.5-1.2-7.5-5.2L10.5 6 9 8.5C7.5 9.5 5 9.5 3.5 8.5zM3 14.5h5M12.5 9l-2 1.2M14.2 11.5l-1.9 1.2"/></symbol>
+    <symbol id="icone-metas" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6"/></symbol>
+    <symbol id="icone-corpo" viewBox="0 0 24 24"><path d="M12 20S4 15.3 4 9.5A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 20 9.5C20 15.3 12 20 12 20z"/></symbol>
+    <symbol id="icone-dados" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/></symbol>
+    <symbol id="icone-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icone-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="icone-anterior" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+    <symbol id="icone-proximo" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+    <symbol id="icone-lua" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+    <symbol id="icone-flor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M12 9.8c-3-2-2.5-6 0-6.8 2.5.8 3 4.8 0 6.8zM12 14.2c3 2 2.5 6 0 6.8-2.5-.8-3-4.8 0-6.8zM9.8 12c-2 3-6 2.5-6.8 0 .8-2.5 4.8-3 6.8 0zM14.2 12c2-3 6-2.5 6.8 0-.8 2.5-4.8 3-6.8 0z"/></symbol>
+  </svg>
+
+  <a class="pular-para-conteudo" href="#conteudo">Pular para o conteúdo</a>
+
+  <!-- ===== CABEÇALHO E MENU ===== -->
+  <header class="barra">
+    <a class="logo" href="#painel">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10"/><path d="M7 17h4l3-7 4 13 3-6h4"/></svg>
+      Treinos27
+    </a>
+
+    <!-- No celular, este menu fica fixo na parte de baixo da tela -->
+    <nav class="menu" aria-label="Telas do app">
+      <a href="#painel"><svg class="icone" aria-hidden="true"><use href="#icone-painel"/></svg>Painel</a>
+      <a href="#treinos"><svg class="icone" aria-hidden="true"><use href="#icone-treinos"/></svg>Treinos</a>
+      <a href="#corrida"><svg class="icone" aria-hidden="true"><use href="#icone-corrida"/></svg>Corrida</a>
+      <a href="#metas"><svg class="icone" aria-hidden="true"><use href="#icone-metas"/></svg>Metas</a>
+      <a href="#corpo"><svg class="icone" aria-hidden="true"><use href="#icone-corpo"/></svg>Corpo</a>
+    </nav>
+
+    <button type="button" class="botao botao-suave" id="botao-dados" data-acao="abrir-dados">
+      <svg class="icone" aria-hidden="true"><use href="#icone-dados"/></svg>Dados
+    </button>
+  </header>
+
+  <!-- Aparece só no modo de demonstração -->
+  <div id="faixa-demonstracao" class="faixa-demonstracao" role="status" hidden>
+    <p><strong>Modo de demonstração.</strong> Estes dados são fictícios e nada do que você fizer aqui será salvo.</p>
+    <button type="button" class="botao botao-suave" data-acao="sair-da-demonstracao">Voltar aos meus dados</button>
+  </div>
+
+  <!-- O conteúdo de cada tela é desenhado pelo app.js -->
+  <main id="conteudo" tabindex="-1">
+    <noscript>O Treinos27 precisa do JavaScript ligado para funcionar.</noscript>
+  </main>
+
+  <footer class="rodape">Seus dados ficam só neste navegador. Um backup de vez em quando é um carinho com o seu histórico.</footer>
+
+  <!-- Etiqueta que aparece ao tocar ou passar o mouse nos gráficos -->
+  <div id="dica" class="dica" aria-hidden="true" hidden></div>
+
+  <!-- Avisos rápidos, como "Treino salvo" -->
+  <div id="aviso" class="aviso" role="status" aria-live="polite" popover="manual"></div>
+
+  <!-- Campo escondido: o botão "Importar backup" clica nele para escolher o arquivo -->
+  <input type="file" id="arquivo-backup" accept=".json,application/json" aria-label="Arquivo de backup" hidden>
+
+  <script src="app.js"></script>
+</body>
+</html>

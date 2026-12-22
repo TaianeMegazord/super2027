@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minhas Finanças</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌷</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== CABEÇALHO E MENU ===== -->
+  <header class="cabecalho">
+    <p class="logo"><span aria-hidden="true">🌷</span> Minhas Finanças</p>
+
+    <!-- No celular, este menu fica fixo na parte de baixo da tela -->
+    <nav class="menu" aria-label="Telas do app">
+      <button type="button" data-acao="trocar-tela" data-tela="visao-geral"><span aria-hidden="true">🏡</span>Visão geral</button>
+      <button type="button" data-acao="trocar-tela" data-tela="movimentacoes"><span aria-hidden="true">💸</span>Movimentações</button>
+      <button type="button" data-acao="trocar-tela" data-tela="caixinhas"><span aria-hidden="true">🎁</span>Caixinhas</button>
+      <button type="button" data-acao="trocar-tela" data-tela="meta"><span aria-hidden="true">🎯</span><span id="menu-meta">Meta 2027</span></button>
+    </nav>
+  </header>
+
+  <!-- ===== TELAS =====
+       O conteúdo de cada tela é desenhado pelo app.js.
+       Só uma tela aparece por vez. -->
+  <main>
+    <section id="tela-visao-geral" class="tela"></section>
+    <section id="tela-movimentacoes" class="tela" hidden></section>
+    <section id="tela-caixinhas" class="tela" hidden></section>
+    <section id="tela-meta" class="tela" hidden></section>
+  </main>
+
+  <footer class="rodape">
+    <p>Seus dados ficam salvos só neste navegador.</p>
+    <button type="button" class="botao-texto" data-acao="carregar-exemplo">Carregar dados de exemplo</button>
+    <button type="button" class="botao-texto" data-acao="apagar-tudo">Apagar todos os dados</button>
+  </footer>
+
+  <!-- ===== JANELAS (abrem por cima da tela) ===== -->
+
+  <!-- Cadastrar ou editar uma movimentação -->
+  <dialog id="janela-movimentacao" aria-labelledby="titulo-movimentacao">
+    <form id="formulario-movimentacao" novalidate>
+      <h2 id="titulo-movimentacao">Nova movimentação</h2>
+
+      <fieldset class="escolha-tipo">
+        <legend class="so-leitor-de-tela">Tipo</legend>
+        <label><input type="radio" name="tipo" value="entrada"><span>↑ Entrada</span></label>
+        <label><input type="radio" name="tipo" value="saida"><span>↓ Saída</span></label>
+      </fieldset>
+
+      <label class="campo">Valor (R$)
+        <input name="valor" class="campo-dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      </label>
+      <label class="campo"><span id="rotulo-categoria">Categoria</span>
+        <select name="categoria"></select>
+      </label>
+      <label class="campo">Descrição (opcional)
+        <input name="descricao" maxlength="60" placeholder="Ex.: mercado da semana" autocomplete="off">
+      </label>
+      <label class="campo">Data
+        <input name="data" type="date" min="2000-01-01" max="2099-12-31">
+      </label>
+
+      <p class="erro" role="alert"></p>
+      <div class="botoes-janela">
+        <button type="button" class="botao-suave" data-acao="fechar-janela">Cancelar</button>
+        <button type="submit" class="botao">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Criar ou editar uma caixinha -->
+  <dialog id="janela-caixinha" aria-labelledby="titulo-caixinha">
+    <form id="formulario-caixinha" novalidate>
+      <h2 id="titulo-caixinha">Nova caixinha</h2>
+
+      <label class="campo">Nome do sonho
+        <input name="nome" maxlength="40" placeholder="Ex.: viagem dos sonhos" autocomplete="off">
+      </label>
+      <fieldset class="escolha-icone">
+        <legend>Ícone</legend>
+        <div id="lista-icones"></div>
+      </fieldset>
+      <label class="campo">Quanto quero juntar (R$)
+        <input name="valorAlvo" class="campo-dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      </label>
+      <label class="campo">Quanto já está guardado (R$)
+        <input name="guardado" class="campo-dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      </label>
+      <label class="campo">Prazo (opcional)
+        <input name="prazo" type="date" min="2000-01-01" max="2099-12-31">
+      </label>
+
+      <p class="erro" role="alert"></p>
+      <div class="botoes-janela">
+        <button type="button" class="botao-suave" data-acao="fechar-janela">Cancelar</button>
+        <button type="submit" class="botao">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Guardar ou resgatar dinheiro de uma caixinha -->
+  <dialog id="janela-guardar" aria-labelledby="titulo-guardar">
+    <form id="formulario-guardar" novalidate>
+      <h2 id="titulo-guardar">Guardar</h2>
+      <p id="texto-guardar" class="texto-suave"></p>
+      <label class="campo">Valor (R$)
+        <input name="valor" class="campo-dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      </label>
+      <p class="erro" role="alert"></p>
+      <div class="botoes-janela">
+        <button type="button" class="botao-suave" data-acao="fechar-janela">Cancelar</button>
+        <button type="submit" class="botao">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Definir a meta principal -->
+  <dialog id="janela-meta" aria-labelledby="titulo-janela-meta">
+    <form id="formulario-meta" novalidate>
+      <h2 id="titulo-janela-meta">Minha meta</h2>
+      <label class="campo">Quanto quero ter no total (R$)
+        <input name="valorAlvo" class="campo-dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      </label>
+      <div class="campos-lado-a-lado">
+        <label class="campo">Até o mês de
+          <select name="mes"></select>
+        </label>
+        <label class="campo">Ano
+          <input name="ano" type="number" min="2000" max="2099">
+        </label>
+      </div>
+      <label class="campo">Quanto eu já tinha antes de usar o app (R$)
+        <input name="saldoInicial" class="campo-dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off">
+        <small>Some contas e investimentos, sem incluir o que você já lançou em Movimentações.</small>
+      </label>
+      <p class="erro" role="alert"></p>
+      <div class="botoes-janela">
+        <button type="button" class="botao-suave" data-acao="fechar-janela">Cancelar</button>
+        <button type="submit" class="botao">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Pergunta de confirmação ("Tem certeza?") -->
+  <dialog id="janela-confirmar" aria-labelledby="titulo-confirmar">
+    <form id="formulario-confirmar">
+      <h2 id="titulo-confirmar"></h2>
+      <p id="texto-confirmar" class="texto-suave"></p>
+      <div class="botoes-janela">
+        <button type="button" class="botao-suave" data-acao="fechar-janela">Cancelar</button>
+        <button type="submit" class="botao" id="botao-confirmar">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Aviso rápido que aparece e some sozinho -->
+  <div id="aviso" class="aviso" role="status"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

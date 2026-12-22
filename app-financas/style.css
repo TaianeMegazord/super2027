@@ -1,0 +1,482 @@
+/* ============================================================
+   1. CORES E MEDIDAS
+   Quer mudar a cara do app? Comece por aqui.
+   ============================================================ */
+:root {
+  color-scheme: light;
+
+  /* Tons pastel, para fundos */
+  --fundo: #faf8fd;
+  --branco: #ffffff;
+  --lilas-claro: #efe8fb;
+  --lilas-medio: #ddd0f5;
+  --menta-claro: #e0f5ed;
+  --rosa-claro: #fde9f1;
+
+  /* Tons mais fortes, para botões e gráficos */
+  --lilas: #7558b3;
+  --lilas-grafico: #8a6fc9;
+  --menta-grafico: #2f9478;
+  --rosa-grafico: #e58fb4;
+
+  /* Textos */
+  --texto: #3f3756;
+  --texto-suave: #6d6585;
+  --texto-menta: #1f6b55;
+  --texto-rosa: #a03a68;
+
+  --linha: #ebe5f4;
+  --canto-grande: 24px;
+  --canto-medio: 14px;
+  --sombra: 0 6px 24px rgba(117, 88, 179, 0.09);
+}
+
+/* ============================================================
+   2. BASE
+   ============================================================ */
+* { box-sizing: border-box; margin: 0; }
+
+[hidden] { display: none !important; }
+
+body {
+  min-height: 100vh;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: ui-rounded, "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+h1 { font-size: 1.7rem; line-height: 1.2; }
+h2 { font-size: 1.15rem; line-height: 1.3; }
+h3 { font-size: 1.05rem; line-height: 1.3; }
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+
+:focus-visible { outline: 3px solid var(--lilas-grafico); outline-offset: 2px; }
+
+.texto-suave { color: var(--texto-suave); }
+
+/* Texto invisível, lido apenas por leitores de tela */
+.so-leitor-de-tela {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ============================================================
+   3. CABEÇALHO, MENU E RODAPÉ
+   ============================================================ */
+.cabecalho,
+main,
+.rodape {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.logo { font-size: 1.2rem; font-weight: 700; white-space: nowrap; }
+
+.menu {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  background: var(--branco);
+  border-radius: 999px;
+  box-shadow: var(--sombra);
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  color: var(--texto-suave);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.menu button:hover { background: var(--fundo); }
+.menu button[aria-current="page"] { background: var(--lilas-claro); color: var(--texto); }
+
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}
+.rodape p { margin-right: auto; }
+
+/* ============================================================
+   4. PEÇAS QUE SE REPETEM (botões, cartões, barras...)
+   ============================================================ */
+.tela { display: grid; gap: 24px; }
+
+.topo-tela {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cartao {
+  min-width: 0;
+  padding: 24px;
+  background: var(--branco);
+  border-radius: var(--canto-grande);
+  box-shadow: var(--sombra);
+}
+
+.botao, .botao-suave {
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.botao { background: var(--lilas); color: var(--branco); }
+.botao:hover { background: #654a9f; }
+.botao-suave { background: var(--lilas-claro); }
+.botao-suave:hover { background: var(--lilas-medio); }
+
+.botao-texto {
+  min-height: 44px;
+  color: var(--texto-suave);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.botao-texto:hover { color: var(--texto); }
+
+.botao-icone {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+}
+.botao-icone:hover { background: var(--lilas-claro); }
+
+.navegacao-mes { display: flex; align-items: center; gap: 4px; }
+.navegacao-mes strong { min-width: 9.5em; text-align: center; }
+.navegacao-mes .botao-icone { background: var(--branco); box-shadow: var(--sombra); font-size: 1.2rem; }
+
+.barra-progresso {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--lilas-claro);
+  overflow: hidden;
+}
+.barra-progresso span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--lilas-grafico);
+}
+.barra-progresso.completa { background: var(--menta-claro); }
+.barra-progresso.completa span { background: var(--menta-grafico); }
+
+/* Mensagem amigável de quando não há dados */
+.vazio { padding: 32px 16px; text-align: center; }
+.vazio .desenho { font-size: 2.6rem; }
+.vazio p { max-width: 44ch; margin: 6px auto 0; color: var(--texto-suave); }
+.vazio .grupo-botoes { justify-content: center; margin-top: 20px; }
+
+.grupo-botoes { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.recado {
+  padding: 16px 20px;
+  border-radius: var(--canto-medio);
+  background: var(--lilas-claro);
+}
+.recado.bom { background: var(--menta-claro); }
+.recado.atencao { background: var(--rosa-claro); }
+
+/* ============================================================
+   5. TELA: VISÃO GERAL
+   ============================================================ */
+.resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.resumo .cartao { padding: 20px; box-shadow: none; }
+.resumo .entrou { background: var(--menta-claro); }
+.resumo .saiu { background: var(--rosa-claro); }
+.resumo .sobrou { background: var(--lilas-claro); }
+.resumo .indice { background: var(--branco); box-shadow: var(--sombra); }
+
+.rotulo { font-size: 0.95rem; font-weight: 600; }
+.numero { font-size: 1.45rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.nota { font-size: 0.875rem; color: var(--texto-suave); }
+/* Nos cartões coloridos a nota usa o texto escuro, para continuar legível */
+.resumo .entrou .nota, .resumo .saiu .nota, .resumo .sobrou .nota { color: var(--texto); }
+
+.graficos { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+
+/* Gráfico de gastos por categoria (barras deitadas) */
+.barras-categoria { display: grid; gap: 14px; margin-top: 20px; padding: 0; list-style: none; }
+.linha-categoria { display: flex; justify-content: space-between; gap: 12px; font-size: 0.95rem; }
+.linha-categoria strong { white-space: nowrap; }
+.linha-categoria small { color: var(--texto-suave); font-weight: 400; }
+.trilho { height: 10px; margin-top: 4px; }
+.trilho span {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: var(--lilas-grafico);
+}
+
+/* Gráfico dos últimos meses (colunas em pé) */
+.legenda { display: flex; gap: 18px; margin-top: 8px; font-size: 0.9rem; color: var(--texto-suave); }
+.legenda span::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: var(--menta-grafico);
+}
+.legenda .cor-saida::before { background: var(--rosa-grafico); }
+
+.grafico-meses { position: relative; height: 230px; margin-top: 24px; padding: 0 0 28px 52px; }
+.area-colunas { position: relative; height: 100%; }
+.linha-grade { position: absolute; left: 0; right: 0; height: 1px; background: var(--linha); }
+.linha-grade span {
+  position: absolute;
+  right: 100%;
+  padding-right: 8px;
+  transform: translateY(-50%);
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+  white-space: nowrap;
+}
+.colunas { position: absolute; inset: 0; display: flex; }
+.mes-grafico {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 8px;
+}
+.mes-grafico:hover, .mes-grafico:focus { background: rgba(138, 111, 201, 0.08); }
+.coluna { width: 34%; max-width: 20px; border-radius: 4px 4px 0 0; }
+.coluna.entrada { background: var(--menta-grafico); }
+.coluna.saida { background: var(--rosa-grafico); }
+.nome-mes { position: absolute; top: 100%; padding-top: 6px; font-size: 0.85rem; color: var(--texto-suave); }
+.mes-grafico.selecionado .nome-mes { color: var(--texto); font-weight: 700; }
+
+/* Quadrinho com os valores, ao passar o mouse ou tocar */
+.dica {
+  position: absolute;
+  z-index: 2;
+  top: -12px;
+  left: 0;
+  display: none;
+  padding: 10px 14px;
+  border-radius: var(--canto-medio);
+  background: var(--texto);
+  color: var(--branco);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.mes-grafico:nth-child(n+4) .dica { left: auto; right: 0; }
+.mes-grafico:hover .dica, .mes-grafico:focus .dica { display: block; }
+
+details { margin-top: 16px; font-size: 0.9rem; }
+summary { padding: 8px 0; color: var(--texto-suave); cursor: pointer; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 4px; border-top: 1px solid var(--linha); text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+
+/* ============================================================
+   6. TELA: MOVIMENTAÇÕES
+   ============================================================ */
+.totais-mes { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+
+.lista-movimentacoes { margin-top: 24px; padding: 0; list-style: none; }
+.dia { padding: 18px 0 4px; font-size: 0.9rem; font-weight: 600; color: var(--texto-suave); }
+.dia:first-child { padding-top: 0; }
+
+.movimentacao { display: flex; align-items: center; gap: 14px; padding: 10px 0; }
+.movimentacao .bolinha {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--rosa-claro);
+  font-size: 1.2rem;
+}
+.movimentacao.entrada .bolinha { background: var(--menta-claro); }
+.movimentacao .detalhes { flex: 1; min-width: 0; }
+.movimentacao .detalhes strong { display: block; overflow-wrap: anywhere; line-height: 1.3; }
+.movimentacao .valor { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--texto-rosa); }
+.movimentacao.entrada .valor { color: var(--texto-menta); }
+.movimentacao .acoes { display: flex; }
+
+/* ============================================================
+   7. TELA: CAIXINHAS
+   ============================================================ */
+.grade-caixinhas { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.caixinha { display: flex; flex-direction: column; gap: 14px; }
+.caixinha-topo { display: flex; align-items: center; gap: 12px; }
+.caixinha-topo .desenho { font-size: 1.9rem; }
+.caixinha-topo div { flex: 1; min-width: 0; }
+.caixinha-topo h2 { overflow-wrap: anywhere; }
+.caixinha .grupo-botoes { margin-top: auto; }
+.linha-progresso { display: flex; justify-content: space-between; gap: 16px; margin-top: 6px; }
+.linha-progresso span:last-child:not(:first-child) { text-align: right; }
+.caixinha .barra-progresso { margin-top: 8px; }
+
+/* ============================================================
+   8. TELA: META
+   ============================================================ */
+.meta-principal { padding: 32px; }
+.numero-destaque { margin: 4px 0 20px; font-size: 2.6rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.meta-principal .barra-progresso { height: 18px; }
+.fatos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.composicao { display: grid; gap: 10px; margin: 16px 0 0; }
+.composicao div { display: flex; justify-content: space-between; gap: 16px; }
+.composicao dd { font-weight: 600; white-space: nowrap; }
+.composicao .total { padding-top: 10px; border-top: 1px solid var(--linha); }
+
+/* ============================================================
+   9. JANELAS, FORMULÁRIOS E AVISO
+   ============================================================ */
+dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 28px;
+  border: 0;
+  border-radius: var(--canto-grande);
+  background: var(--branco);
+  color: var(--texto);
+  box-shadow: 0 20px 60px rgba(63, 55, 86, 0.25);
+}
+dialog::backdrop { background: rgba(63, 55, 86, 0.35); }
+dialog form { display: grid; gap: 16px; }
+
+.campo { display: grid; gap: 6px; min-width: 0; font-size: 0.95rem; font-weight: 600; }
+.campo small { font-weight: 400; color: var(--texto-suave); }
+.campo input, .campo select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--lilas-medio);
+  border-radius: var(--canto-medio);
+  background: var(--branco);
+  font-size: 1rem;
+  font-weight: 400;
+}
+.campo ::placeholder { color: var(--texto-suave); opacity: 1; }
+.campos-lado-a-lado { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
+
+fieldset { padding: 0; border: 0; min-width: 0; }
+fieldset legend { padding: 0; font-size: 0.95rem; font-weight: 600; }
+
+/* Os botões de escolha são "radios" escondidos com um rótulo bonito por cima */
+.escolha-tipo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.escolha-tipo label, .escolha-icone label { position: relative; cursor: pointer; }
+.escolha-tipo input, .escolha-icone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.escolha-tipo span {
+  display: block;
+  padding: 11px;
+  border-radius: var(--canto-medio);
+  background: var(--fundo);
+  text-align: center;
+  font-weight: 600;
+}
+.escolha-tipo input[value="entrada"]:checked + span { background: var(--menta-claro); box-shadow: inset 0 0 0 2px var(--menta-grafico); }
+.escolha-tipo input[value="saida"]:checked + span { background: var(--rosa-claro); box-shadow: inset 0 0 0 2px var(--rosa-grafico); }
+
+#lista-icones { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; margin-top: 6px; }
+.escolha-icone span { display: grid; place-items: center; height: 44px; border-radius: 12px; background: var(--fundo); font-size: 1.3rem; }
+.escolha-icone input:checked + span { background: var(--lilas-claro); box-shadow: inset 0 0 0 2px var(--lilas-grafico); }
+.escolha-tipo input:focus-visible + span, .escolha-icone input:focus-visible + span { outline: 3px solid var(--lilas-grafico); outline-offset: 2px; }
+
+.erro { color: var(--texto-rosa); font-weight: 600; font-size: 0.95rem; }
+.erro:empty { display: none; }
+.botoes-janela { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 22px;
+  border-radius: var(--canto-medio);
+  background: var(--texto);
+  color: var(--branco);
+  transform: translateX(-50%);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.25s, visibility 0.25s;
+}
+.aviso.visivel { visibility: visible; opacity: 1; }
+
+/* ============================================================
+   10. TELAS MENORES
+   ============================================================ */
+@media (max-width: 860px) {
+  .resumo { grid-template-columns: 1fr 1fr; }
+  .graficos, .grade-caixinhas { grid-template-columns: 1fr; }
+
+  /* O menu vai para baixo, perto do polegar */
+  .menu {
+    position: fixed;
+    z-index: 5;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    justify-content: space-around;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -4px 24px rgba(117, 88, 179, 0.14);
+  }
+  .menu button { flex: 1; flex-direction: column; gap: 0; padding: 6px 2px; border-radius: var(--canto-medio); font-size: 0.75rem; }
+  .menu button > span[aria-hidden] { font-size: 1.25rem; }
+  .rodape { padding-bottom: 110px; }
+  .aviso { bottom: 100px; }
+}
+
+@media (max-width: 560px) {
+  .cabecalho, main, .rodape { padding-left: 16px; padding-right: 16px; }
+  .cabecalho { padding-bottom: 0; }
+  .tela, .grade-caixinhas, .graficos { gap: 16px; }
+  .cartao, .meta-principal { padding: 20px; }
+  .resumo { gap: 12px; }
+  .resumo .cartao { padding: 16px; }
+  .numero { font-size: 1.2rem; }
+  .numero-destaque { font-size: 2.1rem; }
+  .fatos { grid-template-columns: 1fr; }
+  .navegacao-mes { width: 100%; justify-content: space-between; }
+  .topo-tela > .botao { width: 100%; }
+  dialog { padding: 22px; }
+
+  /* Valor e botões descem para a segunda linha */
+  .movimentacao { flex-wrap: wrap; gap: 0 12px; }
+  .movimentacao .detalhes { flex-basis: calc(100% - 56px); }
+  .movimentacao .valor { margin-left: 56px; margin-right: auto; }
+}
+
+/* Respeita quem prefere menos animação */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

@@ -475,6 +475,8 @@ let periodoDoPainel = 'semana';
 let mesDoCalendario = hoje().slice(0, 7);
 let filtroDePeriodo = 'tudo';
 let filtroDeModalidade = '';
+let visaoDosTreinos = 'historico'; // ou 'cargas'
+let exercicioEscolhido = '';
 let treinosVisiveis = TREINOS_POR_PAGINA;
 let diaDesenhado = hoje();
 
@@ -596,6 +598,38 @@ function tempoPorModalidade(atividades) {
     .map(modalidade => ({ modalidade, minutos: somarMinutos(atividades.filter(a => a.modalidade === modalidade.id)) }))
     .filter(item => item.minutos > 0)
     .sort((a, b) => b.minutos - a.minutos);
+}
+
+// ----- Exercícios -----
+
+// "Agachamento", "agachamento " e "AGACHAMENTO" contam como o mesmo exercício
+function chaveDoExercicio(nome) {
+  return nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+}
+
+// [{ chave, nome, dias: [{ data, carga, repeticoes }] }], do mais registrado para o menos.
+// Cada dia guarda a maior carga usada nele. Séries sem carga ficam de fora.
+function evolucaoDosExercicios(treinos) {
+  const exercicios = new Map();
+  for (const treino of [...treinos].sort(porData)) {
+    for (const { nome, series } of treino.atividades.flatMap(atividade => atividade.exercicios || [])) {
+      const chave = chaveDoExercicio(nome);
+      for (const { carga, repeticoes } of series) {
+        if (!carga) continue;
+        if (!exercicios.has(chave)) exercicios.set(chave, { chave, nome, dias: [] });
+        const exercicio = exercicios.get(chave);
+        exercicio.nome = nome; // vale o jeito mais recente de escrever
+        let dia = exercicio.dias[exercicio.dias.length - 1];
+        if (dia?.data !== treino.data) {
+          dia = { data: treino.data, carga: 0, repeticoes: 0 };
+          exercicio.dias.push(dia);
+        }
+        // Com a mesma carga, fica a série com mais repetições
+        if (carga > dia.carga || (carga === dia.carga && repeticoes > dia.repeticoes)) Object.assign(dia, { carga, repeticoes });
+      }
+    }
+  }
+  return [...exercicios.values()].sort((x, y) => y.dias.length - x.dias.length || x.nome.localeCompare(y.nome, 'pt-BR'));
 }
 
 // ----- Metas -----
@@ -744,6 +778,11 @@ function graficoDeLinha({ largura, pontos, inicio, fim, formatarMarca, passos = 
   const datasDoEixo = totalDeDias < 2 ? [...new Set([inicio, fim])] : [inicio, somarDias(inicio, Math.round(totalDeDias / 2)), fim];
   const mostrarAno = inicio.slice(0, 4) !== fim.slice(0, 4);
   const ultimo = lugares[lugares.length - 1];
+  const penultimo = lugares[lugares.length - 2];
+  // Com muitos registros, só o último ponto fica à vista: os outros aparecem ao tocar
+  const apertado = (direita - esquerda) / pontos.length < 16;
+  // O último valor vai para baixo quando a linha vem de cima, para não ficar sobre ela
+  const valorEmbaixo = penultimo && penultimo.y < ultimo.y && ultimo.y + 20 < base;
 
   return html`<svg width="${largura}" height="${altura}" role="img" aria-label="${descricao}">
     ${marcas.map(marca => html`
@@ -759,10 +798,10 @@ function graficoDeLinha({ largura, pontos, inicio, fim, formatarMarca, passos = 
       return html`<g>
         <rect class="area-do-toque" x="${comeco}" y="${topo - 14}" width="${Math.max(0, final - comeco)}" height="${base - topo + 14}" data-dica="${lugar.dica}"/>
         <line class="guia-do-ponto" x1="${lugar.x}" x2="${lugar.x}" y1="${topo}" y2="${base}" pointer-events="none"/>
-        <circle class="ponto-do-grafico" cx="${lugar.x}" cy="${lugar.y}" r="${pontos.length > 40 ? 4 : 5}" pointer-events="none"/>
+        <circle class="ponto-do-grafico ${apertado && lugar !== ultimo ? 'discreto' : ''}" cx="${lugar.x}" cy="${lugar.y}" r="5" pointer-events="none"/>
       </g>`;
     })}
-    <text class="valor-direto" x="${Math.min(ultimo.x, largura - 24)}" y="${ultimo.y - 11}" text-anchor="middle" pointer-events="none">${formatarMarca(ultimo.valor)}</text>
+    <text class="valor-direto" x="${Math.min(ultimo.x, largura - 24)}" y="${valorEmbaixo ? ultimo.y + 21 : ultimo.y - 11}" text-anchor="middle" pointer-events="none">${formatarMarca(ultimo.valor)}</text>
   </svg>`;
 }
 
@@ -1027,18 +1066,13 @@ const FILTROS_DE_PERIODO = { tudo: 'Tudo', 7: '7 dias', 30: '30 dias', 90: '90 d
 
 function telaTreinos() {
   const { treinos } = dadosAtuais();
-  const inicio = filtroDePeriodo === 'tudo' ? '' : filtroDePeriodo === 'ano' ? hoje().slice(0, 4) + '-01-01' : somarDias(hoje(), 1 - Number(filtroDePeriodo));
-  const filtrados = treinos
-    .filter(treino => treino.data >= inicio)
-    .filter(treino => !filtroDeModalidade || treino.atividades.some(a => a.modalidade === filtroDeModalidade))
-    .sort(porData).reverse();
-  const atividades = listarAtividades(filtrados).filter(a => !filtroDeModalidade || a.modalidade === filtroDeModalidade);
+  const visoes = { historico: 'Histórico', cargas: 'Evolução de carga' };
 
   return html`
     <div class="topo-da-tela">
       <div>
         <h1 tabindex="-1">Treinos</h1>
-        <p>Tudo o que você já fez, do mais novo para o mais antigo.</p>
+        <p>${visaoDosTreinos === 'cargas' && treinos.length ? 'A força que você vem construindo, um treino de cada vez.' : 'Tudo o que você já fez, do mais novo para o mais antigo.'}</p>
       </div>
       <button type="button" class="botao botao-principal" id="registrar-treino" data-acao="novo-treino">${icone('mais')}Registrar treino</button>
     </div>
@@ -1048,6 +1082,23 @@ function telaTreinos() {
         <p>Quando você registrar um treino, ele fica guardado nesta tela para você olhar para trás com carinho.</p>
       </section>`
     : html`
+      <div class="seletor seletor-de-visao" role="group" aria-label="O que mostrar">
+        ${Object.entries(visoes).map(([visao, nome]) => html`
+          <button type="button" id="visao-${visao}" data-acao="trocar-visao" data-visao="${visao}" aria-pressed="${visao === visaoDosTreinos}">${nome}</button>`)}
+      </div>
+      ${visaoDosTreinos === 'cargas' ? evolucaoDeCarga() : historicoDeTreinos()}`}`;
+}
+
+function historicoDeTreinos() {
+  const { treinos } = dadosAtuais();
+  const inicio = filtroDePeriodo === 'tudo' ? '' : filtroDePeriodo === 'ano' ? hoje().slice(0, 4) + '-01-01' : somarDias(hoje(), 1 - Number(filtroDePeriodo));
+  const filtrados = treinos
+    .filter(treino => treino.data >= inicio)
+    .filter(treino => !filtroDeModalidade || treino.atividades.some(a => a.modalidade === filtroDeModalidade))
+    .sort(porData).reverse();
+  const atividades = listarAtividades(filtrados).filter(a => !filtroDeModalidade || a.modalidade === filtroDeModalidade);
+
+  return html`
       <div class="filtros">
         <div class="seletor" role="group" aria-label="Filtrar por período">
           ${['7', '30', '90', 'ano', 'tudo'].map(filtro => html`
@@ -1070,7 +1121,55 @@ function telaTreinos() {
             <button type="button" class="botao botao-suave" id="limpar-filtros" data-acao="limpar-filtros">Ver todos os treinos</button>
           </section>`}
       ${filtrados.length > treinosVisiveis && html`<p style="text-align:center;margin-top:20px">
-        <button type="button" class="botao botao-suave" id="mostrar-mais" data-acao="mostrar-mais">Mostrar mais treinos</button></p>`}`}`;
+        <button type="button" class="botao botao-suave" id="mostrar-mais" data-acao="mostrar-mais">Mostrar mais treinos</button></p>`}`;
+}
+
+// Um exercício por vez, com todos os registros que existirem
+function evolucaoDeCarga() {
+  const exercicios = evolucaoDosExercicios(dadosAtuais().treinos);
+  if (!exercicios.length) {
+    return html`<section class="cartao vazio">
+      ${icone('treinos')}
+      <h2>Suas cargas vão aparecer aqui</h2>
+      <p>Ao registrar uma musculação, adicione os exercícios com a carga usada. O gráfico nasce no primeiro registro.</p>
+    </section>`;
+  }
+
+  const exercicio = exercicios.find(item => item.chave === exercicioEscolhido) || exercicios[0];
+  const { nome, dias } = exercicio;
+  const primeiro = dias[0];
+  const ultimo = dias[dias.length - 1];
+  const maior = dias.reduce((atual, dia) => dia.carga > atual.carga ? dia : atual);
+  const emKg = carga => formatarNumero(carga, 2) + ' kg';
+
+  return html`
+    <div class="filtros">
+      <div class="campo">
+        <label for="escolher-exercicio">Exercício</label>
+        <select id="escolher-exercicio">
+          ${exercicios.map(item => html`<option value="${item.chave}" ${item === exercicio ? 'selected' : ''}>${item.nome}</option>`)}
+        </select>
+      </div>
+    </div>
+    <div class="grade">
+      <dl class="numeros">
+        <div class="cartao numero"><dt>Maior carga</dt><dd>${emKg(maior.carga)}<small>em ${formatarData(maior.data)}</small></dd></div>
+        <div class="cartao numero"><dt>Primeiro registro</dt><dd>${emKg(primeiro.carga)}<small>em ${formatarData(primeiro.data)}</small></dd></div>
+        <div class="cartao numero"><dt>Mais recente</dt><dd>${emKg(ultimo.carga)}<small>em ${formatarData(ultimo.data)}</small></dd></div>
+        <div class="cartao numero"><dt>Você já fez em</dt><dd>${dias.length}<small>${dias.length === 1 ? 'dia' : 'dias'}</small></dd></div>
+      </dl>
+      <section class="cartao">
+        <h2>${nome}</h2>
+        <p class="texto-suave pequeno">Maior carga de cada dia, em kg. Subir, manter ou aliviar: tudo faz parte do treino.</p>
+        ${espacoDoGrafico('cargas', largura => graficoDeLinha({
+          largura, inicio: primeiro.data, fim: ultimo.data,
+          pontos: dias.map(dia => ({ data: dia.data, valor: dia.carga, dica: `${formatarData(dia.data)}\n${emKg(dia.carga)} em ${plural(dia.repeticoes, 'repetição', 'repetições')}` })),
+          formatarMarca: carga => formatarNumero(carga, 2),
+          descricao: `Gráfico de linha com a maior carga de ${nome} em ${plural(dias.length, 'dia', 'dias')}. Os valores estão na tabela abaixo.`
+        }))}
+        ${tabelaDoGrafico(['Data', 'Maior carga', 'Repetições'], [...dias].reverse().map(dia => [formatarData(dia.data), emKg(dia.carga), dia.repeticoes]))}
+      </section>
+    </div>`;
 }
 
 function listaDeTreinosPorMes(treinos) {
@@ -1092,6 +1191,7 @@ function resumoDoTreino(treino, comTitulo) {
     <ul class="atividades">${treino.atividades.map(resumoDaAtividade)}</ul>
     ${treino.observacao && html`<p class="observacao">${treino.observacao}</p>`}
     <div class="linha-de-botoes" style="margin:10px 0 0 -14px">
+      <button type="button" class="botao botao-texto" id="repetir-${treino.id}" data-acao="repetir-treino" data-id="${treino.id}" aria-label="Repetir ${nome}">Repetir</button>
       <button type="button" class="botao botao-texto" id="editar-${treino.id}" data-acao="editar-treino" data-id="${treino.id}" aria-label="Editar ${nome}">Editar</button>
       <button type="button" class="botao botao-texto" id="excluir-${treino.id}" data-acao="excluir-treino" data-id="${treino.id}" aria-label="Excluir ${nome}">Excluir</button>
     </div>`;
@@ -1547,15 +1647,25 @@ function treinoParaRascunho(treino) {
   };
 }
 
-function abrirFormularioDeTreino({ treino, data = hoje(), modalidade } = {}) {
-  rascunho = treino ? treinoParaRascunho(treino)
+// Copia um treino para hoje. O esforço e a observação ficam em branco,
+// porque são de cada dia. Nada é salvo até tocar em "Salvar treino".
+function copiarParaHoje(treino) {
+  const copia = treinoParaRascunho(treino);
+  copia.atividades.forEach(atividade => { atividade.esforco = ''; });
+  return { ...copia, id: '', data: hoje(), hora: horaDeAgora(), observacao: '' };
+}
+
+function abrirFormularioDeTreino({ treino, repetir, data = hoje(), modalidade } = {}) {
+  rascunho = repetir ? copiarParaHoje(repetir)
+    : treino ? treinoParaRascunho(treino)
     : { id: '', data, hora: data === hoje() ? horaDeAgora() : '', observacao: '', atividades: [criarAtividadeEmBranco(modalidade)] };
   rascunhoInicial = JSON.stringify(rascunho);
 
   const janela = abrirJanela({
-    titulo: treino ? 'Editar treino' : modalidade === 'corrida' ? 'Registrar corrida' : 'Registrar treino',
+    titulo: repetir ? 'Repetir treino' : treino ? 'Editar treino' : modalidade === 'corrida' ? 'Registrar corrida' : 'Registrar treino',
     podeFechar: () => JSON.stringify(rascunho) === rascunhoInicial || confirmarDescarte(),
     conteudo: html`<form class="corpo-da-janela" id="formulario-treino" novalidate>
+      ${repetir && html`<p class="texto-suave">Copiei o treino de ${formatarData(repetir.data)}. Ajuste o que mudou e conte como foi o esforço desta vez.</p>`}
       <div class="campos-lado-a-lado">
         <div class="campo"><label for="treino-data">Data</label>
           <input type="date" id="treino-data" data-campo="data" max="${hoje()}" value="${rascunho.data}"></div>
@@ -1563,6 +1673,7 @@ function abrirFormularioDeTreino({ treino, data = hoje(), modalidade } = {}) {
           <input type="time" id="treino-hora" data-campo="hora" value="${rascunho.hora}"></div>
       </div>
       <div id="lista-de-atividades" class="lista"></div>
+      <datalist id="nomes-de-exercicios">${nomesDeExercicios().map(nome => html`<option value="${nome}"></option>`)}</datalist>
       <button type="button" class="botao botao-suave" data-acao="adicionar-atividade">${icone('mais')}Adicionar outra atividade</button>
       <div class="campo"><label for="treino-observacao">Observação (opcional)</label>
         <textarea id="treino-observacao" data-campo="observacao" maxlength="500" placeholder="Como você se sentiu?">${rascunho.observacao}</textarea></div>
@@ -1586,6 +1697,15 @@ function abrirFormularioDeTreino({ treino, data = hoje(), modalidade } = {}) {
   janela.addEventListener('change', evento => {
     if (evento.target.dataset.campo?.endsWith('.modalidade')) desenharAtividadesDoRascunho(evento.target.id);
   });
+}
+
+// Sugestões ao digitar um exercício: ajuda a manter o mesmo nome na evolução de carga
+function nomesDeExercicios() {
+  const nomes = new Map();
+  for (const { nome } of listarAtividades([...dadosAtuais().treinos].sort(porData)).flatMap(atividade => atividade.exercicios || [])) {
+    nomes.set(chaveDoExercicio(nome), nome);
+  }
+  return [...nomes.values()].sort((x, y) => x.localeCompare(y, 'pt-BR'));
 }
 
 function desenharAtividadesDoRascunho(idParaFocar) {
@@ -1639,7 +1759,7 @@ function camposDoExercicio(exercicio, i, j) {
   return html`<div class="bloco-de-exercicio" role="group" aria-label="Exercício ${j + 1}">
     <div class="linha-da-medida">
       <div class="campo"><label for="${id}-nome">Exercício</label>
-        <input type="text" id="${id}-nome" data-campo="${caminho}.nome" value="${exercicio.nome}" maxlength="60" placeholder="Ex.: agachamento" autocomplete="off"></div>
+        <input type="text" id="${id}-nome" data-campo="${caminho}.nome" value="${exercicio.nome}" maxlength="60" placeholder="Ex.: agachamento" list="nomes-de-exercicios" autocomplete="off"></div>
       <button type="button" class="botao botao-texto botao-redondo" data-acao="remover-exercicio" data-indice="${i}" data-exercicio="${j}" aria-label="Remover exercício ${j + 1}">${icone('fechar')}</button>
     </div>
     ${exercicio.series.map((serie, k) => html`<div class="linha-da-serie">
@@ -2116,6 +2236,8 @@ function trocarModoDeDemonstracao(ligar) {
   mesDoCalendario = hoje().slice(0, 7);
   filtroDePeriodo = 'tudo';
   filtroDeModalidade = '';
+  visaoDosTreinos = 'historico';
+  exercicioEscolhido = '';
   if (telaAtual !== 'painel') location.hash = 'painel';
   desenharApp();
   scrollTo(0, 0);
@@ -2198,6 +2320,8 @@ const ACOES = {
   // Treinos
   'novo-treino': botao => { janelaDe(botao)?.close(); abrirFormularioDeTreino({ data: botao.dataset.dia }); },
   'nova-corrida': () => abrirFormularioDeTreino({ modalidade: 'corrida' }),
+  'repetir-treino': botao => { janelaDe(botao)?.close(); abrirFormularioDeTreino({ repetir: treinoPorId(botao.dataset.id) }); },
+  'trocar-visao': botao => { visaoDosTreinos = botao.dataset.visao; desenharApp(); },
   'editar-treino': botao => { janelaDe(botao)?.close(); abrirFormularioDeTreino({ treino: treinoPorId(botao.dataset.id) }); },
   'excluir-treino': botao => excluirTreino(botao.dataset.id, janelaDe(botao)),
   'filtrar-periodo': botao => { filtroDePeriodo = botao.dataset.filtro; treinosVisiveis = TREINOS_POR_PAGINA; desenharApp(); },
@@ -2299,6 +2423,10 @@ document.addEventListener('change', evento => {
   if (evento.target.id === 'filtro-modalidade') {
     filtroDeModalidade = evento.target.value;
     treinosVisiveis = TREINOS_POR_PAGINA;
+    desenharApp();
+  }
+  if (evento.target.id === 'escolher-exercicio') {
+    exercicioEscolhido = evento.target.value;
     desenharApp();
   }
   if (evento.target.id === 'arquivo-backup' && evento.target.files[0]) {

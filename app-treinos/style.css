@@ -248,6 +248,8 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px 16px 24px; }
 .seletor button:hover { background: rgba(255, 255, 255, 0.8); }
 .seletor button[aria-pressed="true"] { background: var(--rosa); color: #fff; font-weight: 600; }
 
+.seletor-de-visao { margin-bottom: 20px; }
+
 .filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin-bottom: 20px; }
 .filtros .campo { flex: 0 1 240px; }
 
@@ -278,13 +280,15 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px 16px 24px; }
 .grafico { width: 100%; min-height: 60px; }
 .grafico svg { display: block; overflow: visible; }
 .grafico text { font-size: 12px; fill: var(--ameixa-suave); font-family: inherit; }
-.grafico .valor-direto { fill: var(--ameixa); font-weight: 600; }
+.grafico .valor-direto { fill: var(--ameixa); font-weight: 600; stroke: #fff; stroke-width: 4px; paint-order: stroke; }
 .linha-de-grade { stroke: var(--linha); stroke-width: 1; }
 .barra-do-grafico { fill: var(--rosa-grafico); }
 .area-do-toque { fill: transparent; }
 g:hover > .area-do-toque { fill: rgba(189, 58, 112, 0.06); }
 .linha-do-grafico { fill: none; stroke: var(--rosa-grafico); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .ponto-do-grafico { fill: var(--rosa-grafico); stroke: #fff; stroke-width: 2; }
+.ponto-do-grafico.discreto { opacity: 0; }
+g:hover > .ponto-do-grafico { opacity: 1; }
 .guia-do-ponto { stroke: var(--borda-campo); stroke-width: 1; opacity: 0; }
 g:hover > .guia-do-ponto { opacity: 1; }
 

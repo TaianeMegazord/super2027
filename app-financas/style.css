@@ -118,7 +118,8 @@ main,
   color: var(--texto-suave);
   font-size: 0.9rem;
 }
-.rodape p { margin-right: auto; }
+.rodape p { width: 100%; }
+.rodape .botao-texto { padding: 0; }
 
 /* ============================================================
    4. PEÇAS QUE SE REPETEM (botões, cartões, barras...)

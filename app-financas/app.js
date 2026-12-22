@@ -14,7 +14,8 @@
      4. Cálculos               9. Tela: Meta
      5. Desenhar o app        10. Janelas e formulários
                               11. Dados de exemplo
-                              12. Cliques e início do app
+                              12. Backup
+                              13. Cliques e início do app
 
    Importante: todo dinheiro é guardado em CENTAVOS (R$ 10,50 = 1050).
    Assim as contas são exatas, porque o JavaScript erra em somas com
@@ -232,6 +233,10 @@ function contar(quantidade, singular, plural) {
    Estas funções só fazem contas: não mexem na tela.
    ============================================================ */
 
+function temDados() {
+  return dados.movimentacoes.length > 0 || dados.caixinhas.length > 0 || dados.meta.valorAlvo > 0;
+}
+
 function buscarCategoria(tipo, id) {
   return CATEGORIAS[tipo].find(categoria => categoria.id === id)
     || CATEGORIAS[tipo][CATEGORIAS[tipo].length - 1];
@@ -371,10 +376,7 @@ function htmlBarraDeProgresso(porcentagem, rotulo) {
    ============================================================ */
 
 function desenharVisaoGeral() {
-  const semNenhumDado = dados.movimentacoes.length === 0
-    && dados.caixinhas.length === 0 && dados.meta.valorAlvo === 0;
-
-  if (semNenhumDado) {
+  if (!temDados()) {
     return `
       <h1>Boas-vindas!</h1>
       <div class="cartao">
@@ -1102,8 +1104,7 @@ function carregarExemplo() {
     window.scrollTo(0, 0);
   };
 
-  const temDados = dados.movimentacoes.length || dados.caixinhas.length || dados.meta.valorAlvo || dados.meta.saldoInicial;
-  if (!temDados) return trocarPeloExemplo();
+  if (!temDados()) return trocarPeloExemplo();
   pedirConfirmacao('Trocar pelos dados de exemplo?', 'Tudo o que está no app agora será substituído. Não dá para desfazer.', 'Substituir', trocarPeloExemplo);
 }
 
@@ -1117,7 +1118,101 @@ function apagarTudo() {
 
 
 /* ============================================================
-   12. CLIQUES E INÍCIO DO APP
+   12. BACKUP (exportar e importar)
+   ============================================================ */
+
+// Baixa um arquivo com tudo o que está no app
+function exportarBackup() {
+  if (!temDados()) return mostrarAviso('Ainda não há dados para exportar.');
+
+  const backup = { app: 'app-financas', versao: 1, exportadoEm: dataDeHoje(), dados };
+  const arquivo = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const endereco = URL.createObjectURL(arquivo);
+
+  // O navegador baixa o arquivo quando "clicamos" em um link com download
+  const link = document.createElement('a');
+  link.href = endereco;
+  link.download = `minhas-financas-${dataDeHoje()}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(endereco), 10000);
+  mostrarAviso('Backup exportado 💜 Guarde o arquivo em um lugar seguro.');
+}
+
+// Confere cada item do arquivo e devolve dados limpos.
+// Se algo estiver errado, para com um erro e nada é alterado no app.
+function lerBackup(texto) {
+  const conferir = (condicao, problema) => {
+    if (!condicao) throw new Error(problema);
+  };
+  const dinheiroValido = valor => Number.isSafeInteger(valor) && valor >= 0;
+  const textoValido = valor => typeof valor === 'string';
+  const mesValido = valor => /^20\d\d-(0[1-9]|1[0-2])$/.test(valor);
+  const dataValida = valor => {
+    if (!/^20\d\d-\d\d-\d\d$/.test(valor) || !mesValido(valor.slice(0, 7))) return false;
+    const [ano, mes, dia] = valor.split('-').map(Number);
+    const ultimoDiaDoMes = new Date(ano, mes, 0).getDate();
+    return dia >= 1 && dia <= ultimoDiaDoMes;
+  };
+
+  const backup = JSON.parse(texto);
+  conferir(backup && backup.app === 'app-financas' && backup.versao === 1 && backup.dados, 'não é um backup deste app');
+  const { movimentacoes, caixinhas, meta } = backup.dados;
+  conferir(Array.isArray(movimentacoes) && Array.isArray(caixinhas) && meta, 'faltam partes do backup');
+  conferir(dinheiroValido(meta.valorAlvo) && dinheiroValido(meta.saldoInicial) && mesValido(meta.prazo), 'meta inválida');
+
+  return {
+    movimentacoes: movimentacoes.map(item => {
+      conferir(item && ['entrada', 'saida'].includes(item.tipo) && dinheiroValido(item.valor) && item.valor > 0
+        && textoValido(item.categoria) && textoValido(item.descricao) && dataValida(item.data), 'movimentação inválida');
+      return {
+        id: criarId(), tipo: item.tipo, valor: item.valor,
+        categoria: item.categoria, descricao: item.descricao, data: item.data
+      };
+    }),
+    caixinhas: caixinhas.map(item => {
+      conferir(item && textoValido(item.nome) && textoValido(item.icone) && dinheiroValido(item.valorAlvo) && item.valorAlvo > 0
+        && dinheiroValido(item.guardado) && (item.prazo === '' || dataValida(item.prazo)), 'caixinha inválida');
+      return {
+        id: criarId(), nome: item.nome, icone: item.icone,
+        valorAlvo: item.valorAlvo, guardado: item.guardado, prazo: item.prazo
+      };
+    }),
+    meta: { valorAlvo: meta.valorAlvo, prazo: meta.prazo, saldoInicial: meta.saldoInicial }
+  };
+}
+
+async function importarBackup(arquivo) {
+  let dadosDoBackup;
+  try {
+    dadosDoBackup = lerBackup(await arquivo.text());
+  } catch (erro) {
+    console.warn('Backup recusado:', erro.message);
+    return mostrarAviso('Este arquivo não é um backup válido deste app. Seus dados não mudaram.');
+  }
+
+  const trocarPeloBackup = () => {
+    dados = dadosDoBackup;
+    mesSelecionado = mesDeHoje();
+    telaAtual = 'visao-geral';
+    salvarEDesenhar('Backup importado 💜');
+    window.scrollTo(0, 0);
+  };
+
+  if (!temDados()) return trocarPeloBackup();
+  const conteudo = contar(dadosDoBackup.movimentacoes.length, 'movimentação', 'movimentações')
+    + ' e ' + contar(dadosDoBackup.caixinhas.length, 'caixinha', 'caixinhas');
+  pedirConfirmacao('Trocar pelos dados do backup?', `O arquivo tem ${conteudo}. Tudo o que está no app agora será substituído. Não dá para desfazer.`, 'Substituir', trocarPeloBackup);
+}
+
+buscarElemento('#arquivo-backup').addEventListener('change', evento => {
+  const arquivo = evento.target.files[0];
+  if (arquivo) importarBackup(arquivo);
+  evento.target.value = ''; // permite escolher o mesmo arquivo de novo
+});
+
+
+/* ============================================================
+   13. CLIQUES E INÍCIO DO APP
    ============================================================ */
 
 // Cada botão do HTML tem um data-acao="...". Aqui está o que cada um faz.
@@ -1144,6 +1239,8 @@ const ACOES = {
   'resgatar': botao => abrirGuardarOuResgatar(botao.dataset.id, 'resgatar'),
   'editar-meta': () => abrirMeta(),
   'carregar-exemplo': () => carregarExemplo(),
+  'exportar-backup': () => exportarBackup(),
+  'importar-backup': () => buscarElemento('#arquivo-backup').click(),
   'apagar-tudo': () => apagarTudo(),
   'fechar-janela': botao => botao.closest('dialog').close()
 };

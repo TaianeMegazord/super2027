@@ -34,6 +34,10 @@
 
   <footer class="rodape">
     <p>Seus dados ficam salvos só neste navegador.</p>
+    <button type="button" class="botao-texto" data-acao="exportar-backup">Exportar backup</button>
+    <button type="button" class="botao-texto" data-acao="importar-backup">Importar backup</button>
+    <!-- Campo escondido: o botão "Importar backup" clica nele para escolher o arquivo -->
+    <input type="file" id="arquivo-backup" accept=".json,application/json" aria-label="Arquivo de backup" hidden>
     <button type="button" class="botao-texto" data-acao="carregar-exemplo">Carregar dados de exemplo</button>
     <button type="button" class="botao-texto" data-acao="apagar-tudo">Apagar todos os dados</button>
   </footer>

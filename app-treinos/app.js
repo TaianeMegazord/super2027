@@ -32,6 +32,14 @@ const PRIMEIRO_DIA_DA_SEMANA = 1; // 0 = domingo, 1 = segunda-feira
 const TREINOS_POR_PAGINA = 40;
 const SEMANAS_DO_GRAFICO = 12;
 
+// Lembrete de backup
+const DIAS_ENTRE_BACKUPS = 30;
+const DIAS_AO_ADIAR_BACKUP = 7;
+const REGISTROS_PARA_O_PRIMEIRO_BACKUP = 5;
+
+// Nos primeiros dias do mês, o painel convida a ver a retrospectiva do mês anterior
+const DIAS_DE_CONVITE_DA_RETROSPECTIVA = 7;
+
 // Não mude um "id" que já esteja em uso: é ele que fica salvo.
 // "km" diz se a distância é pedida: 'obrigatorio', 'opcional' ou nada.
 const MODALIDADES = [
@@ -314,7 +322,10 @@ function criarDadosVazios() {
       medidas: MEDIDAS_INICIAIS.map(medida => ({ ...medida })), // { id, nome }
       registros: [] // { id, data, peso: número ou null, valores: { cintura: 70 }, observacao }
     },
-    distanciaAlvo: 10
+    distanciaAlvo: 10,
+    // Datas do último backup exportado e do adiamento do lembrete (ou ''),
+    // e se algo mudou depois do último backup
+    backup: { ultimoEm: '', adiadoAte: '', temNovidades: false }
   };
 }
 
@@ -414,6 +425,17 @@ function conferirMeta(meta) {
   };
 }
 
+// Dados salvos antes de existir o lembrete não têm esta parte
+function conferirBackup(backup, temRegistros) {
+  if (backup === undefined) return { ultimoEm: '', adiadoAte: '', temNovidades: temRegistros };
+  conferirObjeto(backup, 'backup');
+  return {
+    ultimoEm: backup.ultimoEm ? conferirData(backup.ultimoEm) : '',
+    adiadoAte: backup.adiadoAte ? conferirData(backup.adiadoAte) : '',
+    temNovidades: Boolean(backup.temNovidades)
+  };
+}
+
 function conferirDados(dados) {
   conferirObjeto(dados, 'arquivo');
   exigir(Number.isInteger(dados.versao), 'versão ausente');
@@ -455,7 +477,8 @@ function conferirDados(dados) {
         };
       }))
     },
-    distanciaAlvo: conferirNumero(dados.distanciaAlvo, 0.1, 500, 'distância-alvo')
+    distanciaAlvo: conferirNumero(dados.distanciaAlvo, 0.1, 500, 'distância-alvo'),
+    backup: conferirBackup(dados.backup, dados.treinos.length + corpo.registros.length > 0)
   };
 }
 
@@ -503,12 +526,13 @@ function carregarDados() {
   }
 }
 
-function guardarNoNavegador(dados) {
+function guardarNoNavegador(dados, { avisar = true } = {}) {
   try {
     localStorage.setItem(CHAVE_DOS_DADOS, JSON.stringify(dados));
     return true;
   } catch (erro) {
     console.warn('Não consegui salvar:', erro);
+    if (!avisar) return false;
     const cheio = erro.name === 'QuotaExceededError' || erro.name === 'NS_ERROR_DOM_QUOTA_REACHED';
     mostrarAviso(cheio
       ? 'O espaço do navegador está cheio e não consegui salvar esta mudança. O que já estava salvo continua aqui. Exporte um backup em "Dados" e libere espaço no navegador.'
@@ -522,6 +546,7 @@ function guardarNoNavegador(dados) {
 function mudarDados(fazerMudanca, { comemorar = true } = {}) {
   const copia = structuredClone(dadosAtuais());
   fazerMudanca(copia);
+  copia.backup.temNovidades = true;
   const alcancadas = atualizarMetas(copia);
 
   if (dadosFicticios) {
@@ -877,6 +902,8 @@ function telaPainel() {
     </div>
 
     <div class="grade">
+      ${lembreteDeBackup()}
+      ${conviteDaRetrospectiva()}
       ${!treinos.length && html`<section class="cartao vazio">
         ${icone('flor')}
         <h2>Que bom ter você aqui</h2>
@@ -1024,7 +1051,8 @@ function calendario() {
       ${modalidadesDoMes.map(modalidade => html`<li><span class="cor-da-modalidade" style="--cor:${modalidade.cor}"></span>${modalidade.nome}</li>`)}
       ${temDescanso && html`<li><span class="cor-de-descanso"></span>Descanso</li>`}
       ${!modalidadesDoMes.length && !temDescanso && html`<li>Toque em um dia para registrar um treino ou um descanso.</li>`}
-    </ul>`;
+    </ul>
+    ${modalidadesDoMes.length > 0 && html`<button type="button" class="botao botao-suave botao-largo" id="ver-retrospectiva" data-acao="abrir-retrospectiva" data-mes="${mesDoCalendario}">${icone('flor')}Retrospectiva de ${formatarData(inicio, { month: 'long' })}</button>`}`;
 }
 
 // O dia ganha a cor da modalidade que ocupou mais tempo
@@ -1043,6 +1071,110 @@ function diaDoCalendario(data, atividades, descanso) {
     ${modalidades.length > 1 && html`<span class="pontinhos">${modalidades.slice(0, 3).map(m => html`<i style="--cor:${m.cor}"></i>`)}</span>`}
     ${!modalidades.length && descanso && icone('lua')}
   </button>`;
+}
+
+// ----- Retrospectiva do mês -----
+
+function conviteDaRetrospectiva() {
+  if (Number(hoje().slice(8)) > DIAS_DE_CONVITE_DA_RETROSPECTIVA) return '';
+  const mes = somarMeses(hoje().slice(0, 7), -1);
+  if (!dadosAtuais().treinos.some(treino => treino.data.startsWith(mes))) return '';
+  return html`<section class="cartao convite">
+    <div><h2>Sua retrospectiva está pronta</h2><p class="texto-suave">Um olhar carinhoso para o que você viveu em ${nomeDoMes(mes)}.</p></div>
+    <button type="button" class="botao botao-suave" id="convite-retrospectiva" data-acao="abrir-retrospectiva" data-mes="${mes}">Ver retrospectiva</button>
+  </section>`;
+}
+
+function abrirRetrospectiva(mes) {
+  const { treinos, descansos } = dadosAtuais();
+  const { inicio, fim } = limitesDoPeriodo('mes', mes + '-01');
+  const atividades = atividadesEntre(listarAtividades(treinos), { inicio, fim });
+  const dias = contarDiasAtivos(atividades);
+  const descansosDoMes = descansos.filter(data => data >= inicio && data <= fim).length;
+  const treinosDoMes = treinos.filter(treino => treino.data.startsWith(mes)).length;
+  const momentos = momentosDoMes(mes);
+  const numero = (nome, valor) => html`<div><dt>${nome}</dt><dd>${valor}</dd></div>`;
+
+  abrirJanela({
+    titulo: `Retrospectiva de ${nomeDoMes(mes)}`,
+    conteudo: html`<div class="corpo-da-janela">
+      <div class="abertura-da-retrospectiva">
+        ${icone('flor')}
+        <p class="destaque">${plural(dias, 'dia', 'dias')} de movimento</p>
+        <p>${mes === hoje().slice(0, 7) ? 'E o mês ainda está acontecendo.' : dias < 4 ? 'Meses mais quietos também fazem parte da sua história.' : 'Cada um deles foi um cuidado seu com você.'}</p>
+      </div>
+      <dl class="numeros-da-retrospectiva">
+        ${numero('Tempo total', formatarDuracao(somarMinutos(atividades)))}
+        ${numero(treinosDoMes === 1 ? 'Treino' : 'Treinos', treinosDoMes)}
+        ${descansosDoMes > 0 && numero(descansosDoMes === 1 ? 'Dia de descanso' : 'Dias de descanso', descansosDoMes)}
+      </dl>
+      ${momentos.length > 0 && html`<section>
+        <h3>Momentos para guardar</h3>
+        <ul class="momentos">${momentos.map(momento => html`<li><strong>${momento.titulo}</strong><span>${momento.texto}</span></li>`)}</ul>
+      </section>`}
+      <section>
+        <h3>Onde o seu tempo floresceu</h3>
+        ${roscaDoPainel(atividades)}
+      </section>
+      <div class="rodape-da-janela"><button type="button" class="botao botao-principal" data-acao="fechar-janela">Guardar com carinho</button></div>
+    </div>`
+  });
+}
+
+// Lista de { titulo, texto }. Só entram conquistas que existem nos registros;
+// "a maior até então" só aparece quando há meses anteriores para comparar.
+function momentosDoMes(mes) {
+  const { treinos, metas } = dadosAtuais();
+  const { inicio, fim } = limitesDoPeriodo('mes', mes + '-01');
+  const todas = listarAtividades(treinos);
+  const doMes = atividadesEntre(todas, { inicio, fim });
+  const anteriores = todas.filter(atividade => atividade.data < inicio);
+  const momentos = [];
+  const guardar = (titulo, texto) => momentos.push({ titulo, texto });
+
+  // Mês anterior: só contamos quando houve mais tempo, sem apontar quando houve menos
+  const mesAnterior = somarMeses(mes, -1);
+  const minutosAntes = somarMinutos(anteriores.filter(atividade => atividade.data.startsWith(mesAnterior)));
+  const minutosAMais = somarMinutos(doMes) - minutosAntes;
+  if (minutosAntes > 0 && minutosAMais >= 1) guardar('Mais tempo para você', `${formatarDuracao(minutosAMais)} a mais que em ${nomeDoMes(mesAnterior)}`);
+
+  const semanas = new Map();
+  for (const atividade of doMes) {
+    const semana = inicioDaSemana(atividade.data);
+    semanas.set(semana, [...(semanas.get(semana) || []), atividade]);
+  }
+  const [semana, daSemana] = [...semanas].sort((x, y) => contarDiasAtivos(y[1]) - contarDiasAtivos(x[1]) || somarMinutos(y[1]) - somarMinutos(x[1]))[0];
+  if (contarDiasAtivos(daSemana) > 1) {
+    // A semana pode começar ou terminar em outro mês: mostramos só os dias deste
+    const de = semana < inicio ? inicio : semana;
+    const ate = somarDias(semana, 6) > fim ? fim : somarDias(semana, 6);
+    guardar('Semana mais movimentada', `${contarDiasAtivos(daSemana)} dias ativos, de ${dataCurta(de)} a ${dataCurta(ate)}`);
+  }
+
+  const corridas = doMes.filter(ehCorrida).sort(porData);
+  if (corridas.length) {
+    const corridasAntes = anteriores.filter(ehCorrida);
+    const maior = corridas.reduce((atual, corrida) => corrida.km > atual.km ? corrida : atual);
+    const rapida = corridas.reduce((atual, corrida) => ritmoDe(corrida) < ritmoDe(atual) ? corrida : atual);
+    const recordeDeKm = corridasAntes.length && corridasAntes.every(corrida => corrida.km < maior.km);
+    const recordeDeRitmo = corridasAntes.length && corridasAntes.every(corrida => ritmoDe(corrida) > ritmoDe(rapida));
+    guardar('Correndo', `${formatarKm(somarKm(corridas))} em ${plural(corridas.length, 'corrida', 'corridas')}`);
+    guardar('Corrida mais longa', `${formatarKm(maior.km)} em ${dataCurta(maior.data)}${recordeDeKm ? ', a sua maior até então' : ''}`);
+    guardar('Melhor ritmo', `${formatarRitmo(ritmoDe(rapida))} min/km em ${dataCurta(rapida.data)}${recordeDeRitmo ? ', o seu melhor até então' : ''}`);
+  }
+
+  const maiorCarga = dias => maiorValor(dias.map(dia => dia.carga));
+  const cargasNovas = evolucaoDosExercicios(treinos).map(({ nome, dias }) => ({
+    nome, antes: maiorCarga(dias.filter(dia => dia.data < inicio)), agora: maiorCarga(dias.filter(dia => dia.data >= inicio && dia.data <= fim))
+  })).filter(({ antes, agora }) => antes > 0 && agora > antes);
+  if (cargasNovas.length) guardar('Mais força', juntarComE(cargasNovas.slice(0, 3).map(({ nome, agora }) => `${nome} com ${formatarNumero(agora, 2)} kg`)));
+
+  const novidades = MODALIDADES.filter(({ id }) => doMes.some(a => a.modalidade === id) && !anteriores.some(a => a.modalidade === id));
+  if (anteriores.length && novidades.length) guardar('Experimentou pela primeira vez', juntarComE(novidades.map(modalidade => modalidade.nome)));
+
+  const concluidas = metas.filter(meta => meta.situacao === 'concluida' && meta.encerradaEm.startsWith(mes));
+  if (concluidas.length) guardar(concluidas.length > 1 ? 'Metas concluídas' : 'Meta concluída', juntarComE(concluidas.map(tituloDaMeta)));
+  return momentos;
 }
 
 // Escolhe branco ou ameixa, o que tiver mais contraste com a cor de fundo
@@ -2060,6 +2192,40 @@ async function salvarMedidas(formulario) {
    14. BACKUP
    ============================================================ */
 
+function precisaLembrarDoBackup() {
+  const { backup, treinos, corpo } = meusDados;
+  if (dadosFicticios || !backup.temNovidades || hoje() < backup.adiadoAte) return false;
+  if (backup.ultimoEm) return diasEntre(backup.ultimoEm, hoje()) >= DIAS_ENTRE_BACKUPS;
+  return treinos.length + corpo.registros.length >= REGISTROS_PARA_O_PRIMEIRO_BACKUP;
+}
+
+function lembreteDeBackup() {
+  if (!precisaLembrarDoBackup()) return '';
+  const { ultimoEm } = meusDados.backup;
+  return html`<section class="cartao convite">
+    <div>
+      <h2>Que tal guardar uma cópia?</h2>
+      <p class="texto-suave">${ultimoEm ? `Seu último backup foi em ${formatarData(ultimoEm)}.` : 'Seu histórico já está ganhando forma, e ele mora só neste navegador.'} Um arquivo de backup protege tudo o que você já registrou.</p>
+    </div>
+    <div class="linha-de-botoes">
+      <button type="button" class="botao botao-texto" id="adiar-backup" data-acao="adiar-backup">Agora não</button>
+      <button type="button" class="botao botao-suave" id="lembrete-exportar" data-acao="exportar-backup">Exportar backup</button>
+    </div>
+  </section>`;
+}
+
+// Anota algo sobre o backup. Se não couber no navegador, vale enquanto o app estiver aberto.
+function anotarBackup(novidade) {
+  meusDados = { ...meusDados, backup: { ...meusDados.backup, ...novidade } };
+  guardarNoNavegador(meusDados, { avisar: false });
+  desenharApp();
+}
+
+function adiarBackup() {
+  anotarBackup({ adiadoAte: somarDias(hoje(), DIAS_AO_ADIAR_BACKUP) });
+  mostrarAviso('Combinado. Quando quiser, o backup fica em "Dados".');
+}
+
 function abrirDados() {
   const naDemonstracao = Boolean(dadosFicticios);
   abrirJanela({
@@ -2068,7 +2234,7 @@ function abrirDados() {
       ${naDemonstracao && html`<p>Você está na demonstração. Para exportar ou importar, volte antes aos seus dados.</p>`}
       <div>
         <h3>Exportar backup</h3>
-        <p class="texto-suave">Baixa um arquivo JSON com tudo o que você registrou.</p>
+        <p class="texto-suave">Baixa um arquivo JSON com tudo o que você registrou.${!naDemonstracao && meusDados.backup.ultimoEm && ` Último backup: ${formatarData(meusDados.backup.ultimoEm)}.`}</p>
         <button type="button" class="botao botao-suave" data-acao="exportar-backup" ${naDemonstracao ? 'disabled' : ''}>Exportar backup</button>
       </div>
       <div>
@@ -2097,8 +2263,11 @@ function baixarArquivo(nome, texto) {
 }
 
 function exportarBackup() {
-  const backup = { app: 'Treinos27', exportadoEm: new Date().toISOString(), dados: meusDados };
+  const situacao = { ultimoEm: hoje(), adiadoAte: '', temNovidades: false };
+  const backup = { app: 'Treinos27', exportadoEm: new Date().toISOString(), dados: { ...meusDados, backup: situacao } };
   baixarArquivo(`treinos27-backup-${hoje()}.json`, JSON.stringify(backup, null, 2));
+  document.querySelectorAll('dialog[open]').forEach(janela => janela.close());
+  anotarBackup(situacao);
   mostrarAviso('Backup exportado. Guarde o arquivo em um lugar seguro.');
 }
 
@@ -2114,6 +2283,10 @@ async function importarBackup(arquivo) {
     }
     exigir(conteudo && conteudo.app === 'Treinos27', 'o arquivo não é um backup do Treinos27');
     novosDados = conferirDados(conteudo.dados);
+    // O próprio arquivo é o backup mais recente destes dados
+    const exportadoEm = new Date(conteudo.exportadoEm);
+    const dia = Number.isNaN(exportadoEm.getTime()) ? hoje() : textoDaData(exportadoEm);
+    novosDados.backup = { ultimoEm: dia > hoje() || dia < '2000-01-01' ? hoje() : dia, adiadoAte: '', temNovidades: false };
   } catch (erro) {
     mostrarAviso(`Não consegui usar esse arquivo: ${erro.message}. Os seus dados continuam como estavam.`, 9000);
     return;
@@ -2304,6 +2477,7 @@ const ACOES = {
   // Painel
   'trocar-periodo': botao => { periodoDoPainel = botao.dataset.periodo; desenharApp(); },
   'mudar-mes': botao => { mesDoCalendario = somarMeses(mesDoCalendario, Number(botao.dataset.quantidade)); desenharApp(); },
+  'abrir-retrospectiva': botao => abrirRetrospectiva(botao.dataset.mes),
   'abrir-dia': botao => abrirDia(botao.dataset.dia),
   'alternar-descanso': botao => {
     const { dia } = botao.dataset;
@@ -2392,6 +2566,7 @@ const ACOES = {
   // Dados
   'abrir-dados': abrirDados,
   'exportar-backup': exportarBackup,
+  'adiar-backup': adiarBackup,
   'importar-backup': () => buscar('#arquivo-backup').click(),
   'entrar-na-demonstracao': () => trocarModoDeDemonstracao(true),
   'sair-da-demonstracao': () => trocarModoDeDemonstracao(false),
